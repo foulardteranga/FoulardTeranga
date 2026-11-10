@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { requireActiveStorefrontTenant } from "@/lib/tenant";
 import { getOrderByTrackingToken, getOrderStatusHistory } from "@/lib/data/orders.server";
 import { getTenantSettings } from "@/lib/data/tenant.server";
@@ -21,5 +22,11 @@ export default async function ConfirmationPage({
     getTenantSettings(),
   ]);
   const events = order ? await getOrderStatusHistory(order.id) : [];
-  return <ConfirmView order={order} events={events} whatsappPhone={tenant.phone} />;
+  // Origine publique, pour les liens produits du message WhatsApp.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host");
+  const origin = host ? `${h.get("x-forwarded-proto") || "https"}://${host}` : "";
+  return (
+    <ConfirmView order={order} events={events} whatsappPhone={tenant.phone} shopName={tenant.shopName} origin={origin} />
+  );
 }

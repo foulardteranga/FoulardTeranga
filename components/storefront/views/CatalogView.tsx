@@ -16,6 +16,7 @@ import {
 } from "@/lib/storefront/catalogParams";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { RecentlyViewed } from "@/components/storefront/RecentlyViewed";
 import { Breadcrumb } from "@/components/storefront/Breadcrumb";
 import { money } from "@/lib/format";
 import type { Product } from "@/lib/data/types";
@@ -125,6 +126,8 @@ export function CatalogView({ products }: { products: Product[] }) {
           </Chip>
         ))}
       </div>
+
+      <RecentlyViewed products={products} variant="strip" />
 
       {refinements.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "center" }}>

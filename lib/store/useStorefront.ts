@@ -1,5 +1,6 @@
 "use client";
 
+import { pushRecent } from "./recentLogic";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { addLine, incLine as incLineLogic, removeLine, type StoreCartLine } from "./cartLogic";
@@ -27,6 +28,8 @@ const EMPTY_KYC: KycForm = { name: "", place: "", country: "", phone: "", note: 
 
 interface StorefrontState {
   cart: StoreCartLine[];
+  /** Identifiants des produits consultés, du plus récent au plus ancien (persisté). */
+  recent: string[];
   offline: boolean;
   toast: { msg: string; type: ToastType } | null;
   menuOpen: boolean;
@@ -39,6 +42,9 @@ interface StorefrontState {
   incLine: (key: string, delta: number) => void;
   rmLine: (key: string) => void;
   clearCart: () => void;
+
+  trackView: (productId: string) => void;
+  clearRecent: () => void;
 
   toggleOffline: () => void;
   /** Reflète l'état réseau réel du navigateur (événements online/offline). */
@@ -59,6 +65,7 @@ export const useStorefront = create<StorefrontState>()(
   persist(
     (set, get) => ({
       cart: [],
+      recent: [],
       offline: false,
       toast: null,
       menuOpen: false,
@@ -71,6 +78,9 @@ export const useStorefront = create<StorefrontState>()(
       incLine: (key, delta) => set((s) => ({ cart: incLineLogic(s.cart, key, delta) })),
       rmLine: (key) => set((s) => ({ cart: removeLine(s.cart, key) })),
       clearCart: () => set({ cart: [] }),
+
+      trackView: (productId) => set((s) => ({ recent: pushRecent(s.recent, productId) })),
+      clearRecent: () => set({ recent: [] }),
 
       toggleOffline: () =>
         set((s) => {
@@ -110,6 +120,7 @@ export const useStorefront = create<StorefrontState>()(
       skipHydration: true,
       partialize: (s) => ({
         cart: s.cart,
+        recent: s.recent,
       }),
     }
   )

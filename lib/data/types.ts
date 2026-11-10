@@ -87,6 +87,8 @@ export interface OrderLine {
   total: string;
   /** Référence catalogue de l'article — nécessaire pour déduire le stock à la validation. */
   productId: string;
+  /** Teinte choisie (nom figé à la commande), absente pour les produits sans variantes. */
+  variantName?: string | null;
 }
 
 export type OrderChannel = "Web" | "WhatsApp" | "Boutique";

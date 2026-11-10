@@ -14,6 +14,7 @@ import { Breadcrumb } from "@/components/storefront/Breadcrumb";
 import { CATEGORY_LABELS } from "@/lib/data/catalog";
 import { AvailabilityChip } from "@/components/storefront/AvailabilityChip";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { RecentlyViewed } from "@/components/storefront/RecentlyViewed";
 import type { Product, ProductVariantData } from "@/lib/data/types";
 
 const COLOR_NAMES: Record<string, string> = {
@@ -24,7 +25,7 @@ const COLOR_NAMES: Record<string, string> = {
   "#1E1B18": "Noir",
 };
 
-export function ProductView({ product, related }: { product: Product; related: Product[] }) {
+export function ProductView({ product, related, catalog }: { product: Product; related: Product[]; catalog: Product[] }) {
   const router = useRouter();
   const activeVariants = product.variants ? product.variants.filter((v) => v.active) : [];
   const hasVariants = activeVariants.length > 0;
@@ -42,7 +43,6 @@ export function ProductView({ product, related }: { product: Product; related: P
   const [colorIdx, setColorIdx] = useState(0);
   const [lenIdx, setLenIdx] = useState(0);
   const [qty, setQty] = useState(1);
-  const [fav, setFav] = useState(false);
   const [showAllTeintes, setShowAllTeintes] = useState(false);
 
   // Variante actuellement sélectionnée
@@ -73,6 +73,12 @@ export function ProductView({ product, related }: { product: Product; related: P
 
   const addToCart = useStorefront((s) => s.addToCart);
   const showToast = useStorefront((s) => s.showToast);
+
+  // « Vus récemment » : on note la consultation (liste locale, sans compte).
+  const trackView = useStorefront((s) => s.trackView);
+  useEffect(() => {
+    trackView(product.id);
+  }, [product.id, trackView]);
 
   // Barre d'achat mobile : visible tant que le bloc d'actions de la fiche
   // n'est pas à l'écran (sur mobile il est sous la galerie, hors du 1er écran).
@@ -183,33 +189,6 @@ export function ProductView({ product, related }: { product: Product; related: P
                 photo produit 4:5
               </span>
             )}
-            <button
-              onClick={() => setFav((v) => !v)}
-              aria-label="Ajouter aux favoris"
-              style={{
-                position: "absolute",
-                top: 14,
-                right: 14,
-                width: 42,
-                height: 42,
-                border: "none",
-                borderRadius: 999,
-                background: "rgba(255,255,255,.92)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
-              }}
-            >
-              <Icon
-                path={ICONS.heart}
-                size={20}
-                fill={fav ? storeColors.accent : "none"}
-                stroke={colors.ink}
-                strokeWidth={1.75}
-              />
-            </button>
           </div>
 
           {basePhotos.length > 1 ? (
@@ -575,6 +554,8 @@ export function ProductView({ product, related }: { product: Product; related: P
           </div>
         </section>
       )}
+
+      <RecentlyViewed products={catalog} excludeId={product.id} variant="section" />
 
       {/* Barre d'achat fixe (mobile) — au-dessus de la barre d'onglets */}
       <div className="ft-mobile-only" aria-hidden style={{ height: 72 }} />

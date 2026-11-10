@@ -61,7 +61,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <ProductView product={product} related={related} />
+      <ProductView product={product} related={related} catalog={products} />
     </>
   );
 }

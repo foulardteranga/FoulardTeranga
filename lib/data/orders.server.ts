@@ -37,6 +37,7 @@ function toOrder(row: PrismaOrderWithLines, promoValidity: Map<string, boolean>)
       price: fmt(l.unitPrice),
       total: fmt(l.lineTotal),
       productId: l.productId,
+      variantName: l.variantName,
     })),
     subtotal: money(row.lines.reduce((s, l) => s + l.lineTotal, 0)),
     promoCode: row.promoCode,
