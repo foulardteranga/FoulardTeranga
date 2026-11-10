@@ -41,6 +41,8 @@ interface StorefrontState {
   clearCart: () => void;
 
   toggleOffline: () => void;
+  /** Reflète l'état réseau réel du navigateur (événements online/offline). */
+  setOffline: (offline: boolean) => void;
   showToast: (msg: string, type?: ToastType) => void;
   openMenu: () => void;
   closeMenu: () => void;
@@ -76,6 +78,12 @@ export const useStorefront = create<StorefrontState>()(
           get().showToast(next ? "Mode hors-ligne simulé" : "De retour en ligne", next ? "warning" : "success");
           return { offline: next };
         }),
+
+      setOffline: (offline) => {
+        if (get().offline === offline) return;
+        set({ offline });
+        get().showToast(offline ? "Connexion perdue — votre panier reste enregistré" : "De retour en ligne", offline ? "warning" : "success");
+      },
 
       showToast: (msg, type = "success") => {
         set({ toast: { msg, type } });

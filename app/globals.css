@@ -177,6 +177,38 @@ textarea {
   }
 }
 
+/* Barre d'achat fixe de la fiche produit (mobile), posée sur la barre d'onglets. */
+.ft-buybar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 67px;
+  z-index: 49;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1px solid #eae4d9;
+  box-shadow: 0 -6px 18px rgba(60, 40, 20, 0.08);
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+.ft-buybar[data-shown="false"] {
+  transform: translateY(calc(100% + 67px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-buybar {
+    transition: opacity 0.15s linear;
+  }
+  .ft-buybar[data-shown="false"] {
+    transform: none;
+  }
+}
+
 /* Zone de contenu : espace bas pour dégager la barre d'onglets mobile. */
 .ft-main {
   padding-bottom: 0;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { fonts, colors } from "@/lib/theme/tokens";
@@ -72,6 +72,20 @@ export function ProductView({ product, related }: { product: Product; related: P
 
   const addToCart = useStorefront((s) => s.addToCart);
   const showToast = useStorefront((s) => s.showToast);
+
+  // Barre d'achat mobile : visible tant que le bloc d'actions de la fiche
+  // n'est pas à l'écran (sur mobile il est sous la galerie, hors du 1er écran).
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsVisible, setActionsVisible] = useState(true);
+  useEffect(() => {
+    const el = actionsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setActionsVisible(entry.isIntersecting), {
+      rootMargin: "0px 0px -80px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const lengthLabel = product.lengths[lenIdx] || product.variant;
   const variantLabel = currentVariant
@@ -467,7 +481,7 @@ export function ProductView({ product, related }: { product: Product; related: P
           </div>
 
           {/* Boutons d'action */}
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div ref={actionsRef} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <QtyStepper qty={qty} onChange={setQty} max={stock} size="lg" />
             <button
               onClick={doAdd}
@@ -560,6 +574,47 @@ export function ProductView({ product, related }: { product: Product; related: P
           </div>
         </section>
       )}
+
+      {/* Barre d'achat fixe (mobile) — au-dessus de la barre d'onglets */}
+      <div className="ft-mobile-only" aria-hidden style={{ height: 72 }} />
+      <div
+        className="ft-mobile-only ft-buybar"
+        data-shown={actionsVisible ? "false" : "true"}
+        inert={actionsVisible}
+        role="region"
+        aria-label="Achat rapide"
+      >
+        <span
+          aria-hidden
+          style={{ width: 28, height: 28, borderRadius: 999, background: currentColorHex, flexShrink: 0, boxShadow: "inset 0 0 0 1px rgba(30,27,24,.12)" }}
+        />
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+          <div style={{ font: `700 16px ${fonts.ui}`, color: colors.ink, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+            {money(product.price)}
+          </div>
+          <div style={{ font: `500 12.5px ${fonts.ui}`, color: colors.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {soldOut ? "Indisponible dans cette teinte" : currentColorName}
+          </div>
+        </div>
+        <button
+          onClick={doAdd}
+          disabled={soldOut}
+          className="ft-primary-btn"
+          style={{
+            height: 46,
+            padding: "0 20px",
+            border: "none",
+            borderRadius: 10,
+            background: soldOut ? "#C7C1B6" : colors.primary,
+            color: "#fff",
+            font: `700 15px ${fonts.ui}`,
+            cursor: soldOut ? "not-allowed" : "pointer",
+            flexShrink: 0,
+          }}
+        >
+          {soldOut ? "Indisponible" : "Ajouter au panier"}
+        </button>
+      </div>
     </div>
   );
 }

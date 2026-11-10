@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { fonts, colors } from "@/lib/theme/tokens";
 import { Icon, ICONS } from "@/components/ui/Icon";
@@ -24,24 +24,25 @@ export function CatalogView({ products }: { products: Product[] }) {
   const searchParams = useSearchParams();
   const initialCat = (searchParams.get("cat") as CatalogFilters["cat"]) || "Tous";
   const initialIsNew = searchParams.get("isNew") === "1";
+  const searchRequested = searchParams.has("q");
 
   const [filters, setFilters] = useState<CatalogFilters>({
     cat: initialCat,
     color: "",
     motif: "",
     priceMax: 40000,
-    query: "",
+    query: searchParams.get("q") ?? "",
     sort: "new",
     isNew: initialIsNew,
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
+  // La loupe de l'en-tête mène ici avec `?q=` : on place directement le curseur
+  // dans le champ, plutôt que d'obliger à le chercher dans la page.
   useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 250);
-    return () => clearTimeout(timer);
-  }, [filters.cat, filters.color, filters.motif, filters.priceMax, filters.query, filters.sort, filters.isNew]);
+    if (searchRequested) searchRef.current?.focus();
+  }, [searchRequested]);
 
   const addToCart = useStorefront((s) => s.addToCart);
   const showToast = useStorefront((s) => s.showToast);
@@ -76,6 +77,10 @@ export function CatalogView({ products }: { products: Product[] }) {
         <div style={{ flex: 1, minWidth: 200, display: "flex", alignItems: "center", height: 46, padding: "0 14px", border: `1.5px solid ${colors.borderField}`, borderRadius: 10, background: "#fff", gap: 10 }}>
           <Icon path={ICONS.search} size={18} stroke={colors.muted} strokeWidth={1.75} />
           <input
+            ref={searchRef}
+            type="search"
+            aria-label="Rechercher dans la boutique"
+            enterKeyHint="search"
             value={filters.query}
             onChange={(e) => setFilter("query", e.target.value)}
             placeholder="Rechercher un foulard, un motif…"
@@ -196,19 +201,7 @@ export function CatalogView({ products }: { products: Product[] }) {
         </aside>
 
         <div>
-          {loading ? (
-            <div className="ft-store-catalog-grid" style={{ display: "grid", gap: 18 }}>
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} style={{ background: "#fff", border: "1px solid rgba(30,27,24,.08)", borderRadius: 14, overflow: "hidden" }}>
-                  <div className="ft-skeleton" style={{ aspectRatio: "4 / 5" }} />
-                  <div style={{ padding: "14px 16px" }}>
-                    <div className="ft-skeleton" style={{ height: 14, width: "70%", marginBottom: 9 }} />
-                    <div className="ft-skeleton" style={{ height: 12, width: "45%" }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <div style={{ background: "#fff", border: "1px solid rgba(30,27,24,.08)", borderRadius: 14, padding: "56px 24px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
               <div style={{ width: 60, height: 60, borderRadius: 999, background: "#F4F0E9", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
                 <Icon path={ICONS.search} size={28} stroke="#B6AEA1" strokeWidth={1.6} />

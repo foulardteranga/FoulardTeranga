@@ -47,13 +47,17 @@ export function HomeShell({
           </div>
           <div style={{ fontSize: 13.5, lineHeight: 2 }}>
             <div style={{ color: "#fff", fontWeight: 600, marginBottom: 6 }}>Aide</div>
-            {whatsappPhone ? (
-              <a href={whatsappLink(whatsappPhone)} target="_blank" rel="noopener noreferrer" style={{ color: "#C9BEB0", display: "block" }}>WhatsApp</a>
-            ) : (
-              <div>WhatsApp</div>
+            {whatsappPhone && (
+              <>
+                <a href={whatsappLink(whatsappPhone, "Bonjour, j'ai une question sur la boutique.")} target="_blank" rel="noopener noreferrer" style={{ color: "#C9BEB0", display: "block" }}>
+                  Nous écrire sur WhatsApp
+                </a>
+                <a href={whatsappLink(whatsappPhone, "Bonjour, quels sont les délais et frais de livraison pour ma commune ?")} target="_blank" rel="noopener noreferrer" style={{ color: "#C9BEB0", display: "block" }}>
+                  Livraison : délais &amp; frais
+                </a>
+              </>
             )}
-            <div>Livraison</div>
-            <div>Points de fidélité</div>
+            <Link href="/compte" style={{ color: "#C9BEB0", display: "block" }}>Mes points de fidélité</Link>
           </div>
         </div>
       </footer>

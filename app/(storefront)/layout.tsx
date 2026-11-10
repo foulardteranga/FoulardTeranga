@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { StoreHeader } from "@/components/storefront/StoreHeader";
 import { MobileMenu } from "@/components/storefront/MobileMenu";
@@ -7,6 +9,39 @@ import { StoreToast } from "@/components/storefront/StoreToast";
 import { StoreUnavailable } from "@/components/storefront/StoreUnavailable";
 import { getCurrentTenantOrNull } from "@/lib/tenant";
 import { getTenantSettings } from "@/lib/data/tenant.server";
+import { DEFAULT_STORE_DESCRIPTION, truncate } from "@/lib/storefront/seo";
+
+/**
+ * Métadonnées publiques de la boutique. Remplace celles du layout racine
+ * (« Back-office »), qui apparaissaient dans l'onglet et dans chaque aperçu
+ * de lien partagé sur WhatsApp. `metadataBase` suit l'hôte de la requête :
+ * chaque boutique a son domaine, les URL d'aperçu doivent pointer dessus.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const tenant = await getCurrentTenantOrNull();
+  if (!tenant || tenant.status !== "active") return {};
+
+  const { tagline } = await getTenantSettings();
+  const description = truncate(tagline.trim() || DEFAULT_STORE_DESCRIPTION);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host");
+  const proto = h.get("x-forwarded-proto") || "https";
+
+  return {
+    ...(host ? { metadataBase: new URL(`${proto}://${host}`) } : {}),
+    title: { default: tenant.name, template: `%s · ${tenant.name}` },
+    description,
+    applicationName: tenant.name,
+    openGraph: {
+      type: "website",
+      locale: "fr_CI",
+      siteName: tenant.name,
+      title: tenant.name,
+      description,
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 export default async function StorefrontLayout({ children }: { children: React.ReactNode }) {
   const tenant = await getCurrentTenantOrNull();

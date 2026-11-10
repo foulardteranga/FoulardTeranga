@@ -14,8 +14,6 @@ const NAV_LINKS = [
 
 export function StoreHeader() {
   const cart = useStorefront((s) => s.cart);
-  const offline = useStorefront((s) => s.offline);
-  const toggleOffline = useStorefront((s) => s.toggleOffline);
   const openMenu = useStorefront((s) => s.openMenu);
   const count = cartCount(cart);
 
@@ -54,21 +52,13 @@ export function StoreHeader() {
         </nav>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
-          <Link href="/catalogue" title="Rechercher" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/catalogue?q=" title="Rechercher" aria-label="Rechercher" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.search} size={22} stroke={colors.ink} strokeWidth={1.75} />
           </Link>
-          <button
-            onClick={toggleOffline}
-            title="Simuler hors-ligne"
-            aria-label="Basculer le mode hors-ligne (démo)"
-            style={{ width: 44, height: 44, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-          >
-            <span style={{ width: 9, height: 9, borderRadius: 999, background: offline ? colors.warning : colors.success }} />
-          </button>
-          <Link href="/compte" title="Mon compte" className="ft-desktop-only" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/compte" title="Mon compte" aria-label="Mon compte" className="ft-desktop-only" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.user} size={22} stroke={colors.ink} strokeWidth={1.75} />
           </Link>
-          <Link href="/panier" title="Panier" style={{ position: "relative", width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/panier" title="Panier" aria-label={count > 0 ? `Panier, ${count} article${count > 1 ? "s" : ""}` : "Panier"} style={{ position: "relative", width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.cart} size={22} stroke={colors.ink} strokeWidth={1.75} />
             {count > 0 && (
               <span
