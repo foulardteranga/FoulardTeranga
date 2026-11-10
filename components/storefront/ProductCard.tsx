@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { colors, fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { stripe, badgeBackground } from "@/lib/theme/storefront";
 import { money, fmt } from "@/lib/format";
 import type { Product } from "@/lib/data/types";
@@ -82,7 +83,7 @@ export function ProductCard({
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 7 }}>
-            <span style={{ fontSize: 16, fontWeight: 700, color: colors.primary }}>{money(product.price)}</span>
+            <span style={{ fontSize: 16, fontWeight: 700, color: storeColors.primaryText }}>{money(product.price)}</span>
             {product.oldPrice && <span style={{ fontSize: 12.5, color: "#9a8f7d", textDecoration: "line-through" }}>{fmt(product.oldPrice)}</span>}
           </div>
           <button
@@ -91,13 +92,13 @@ export function ProductCard({
             title="Ajouter"
             style={{
               width: 38, height: 38, flex: "none", borderRadius: 10,
-              border: `1.5px solid ${soldOut ? "#EAE4D9" : colors.primary}`,
+              border: `1.5px solid ${soldOut ? "#EAE4D9" : storeColors.primary}`,
               background: soldOut ? "#F4F0E9" : "#fff",
               display: "flex", alignItems: "center", justifyContent: "center",
               cursor: soldOut ? "not-allowed" : "pointer",
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={soldOut ? "#C7BFB2" : colors.primary} strokeWidth={1.9} strokeLinecap="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={soldOut ? "#C7BFB2" : storeColors.primaryText} strokeWidth={1.9} strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
           </button>

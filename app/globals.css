@@ -177,6 +177,23 @@ textarea {
   }
 }
 
+/* Rangée de puces défilante (catégories du catalogue, mobile). */
+.ft-chip-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-inline: -16px;
+  padding: 2px 16px 4px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.ft-chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ft-chip-scroll > * {
+  scroll-snap-align: start;
+}
+
 /* Barre d'achat fixe de la fiche produit (mobile), posée sur la barre d'onglets. */
 .ft-buybar {
   position: fixed;
@@ -341,6 +358,10 @@ textarea {
 }
 .ft-store-logo {
   font-size: 23px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ft-store-section {
   padding: 40px 20px;
@@ -439,7 +460,8 @@ textarea {
     padding: 10px 16px;
   }
   .ft-store-logo {
-    font-size: 20px;
+    /* Les noms longs (« Foulard Teranga by Steph ») rétrécissent au lieu de passer à la ligne. */
+    font-size: clamp(16px, 5.2vw, 20px);
   }
   .ft-store-section {
     padding: 20px 16px;

@@ -1,4 +1,5 @@
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { whatsappLink } from "@/lib/format";
 import { extractMapEmbedUrl, type ContactSettings } from "@/lib/storefront/blockSettings";
@@ -51,10 +52,10 @@ export function ContactBlock({ settings, whatsappPhone, anchored = true }: { set
               style={{
                 position: "absolute", bottom: 12, right: 12, display: "inline-flex", alignItems: "center", gap: 6,
                 padding: "8px 14px", borderRadius: 999, background: "#fff", boxShadow: "0 2px 8px rgba(30,27,24,.18)",
-                font: `600 13px ${fonts.ui}`, color: colors.primary,
+                font: `600 13px ${fonts.ui}`, color: storeColors.primaryText,
               }}
             >
-              <Icon path={ICONS.mapPin} size={16} stroke={colors.primary} strokeWidth={2} />
+              <Icon path={ICONS.mapPin} size={16} stroke={storeColors.primaryText} strokeWidth={2} />
               Ouvrir dans Maps
             </span>
           </a>
@@ -67,7 +68,7 @@ export function ContactBlock({ settings, whatsappPhone, anchored = true }: { set
 function ContactRow({ icon, title, body }: { icon: string; title: string; body: string }) {
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <Icon path={icon} size={20} stroke={colors.primary} strokeWidth={1.75} style={{ flex: "none", marginTop: 2 }} />
+      <Icon path={icon} size={20} stroke={storeColors.primaryText} strokeWidth={1.75} style={{ flex: "none", marginTop: 2 }} />
       <div>
         <div style={{ font: `600 15px ${fonts.ui}` }}>{title}</div>
         <div style={{ fontSize: 14, color: colors.muted }}>{body}</div>

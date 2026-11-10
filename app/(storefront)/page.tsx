@@ -30,5 +30,5 @@ export default async function StorefrontHomePage() {
     getTenantSettings(),
     getPublishedPage(),
   ]);
-  return <HomeShell page={page} products={products} whatsappPhone={tenant.phone} />;
+  return <HomeShell page={page} products={products} whatsappPhone={tenant.phone} shopName={tenant.shopName} tagline={tenant.tagline} />;
 }

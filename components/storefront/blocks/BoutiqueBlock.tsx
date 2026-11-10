@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import type { BoutiqueSettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
 
@@ -23,7 +24,7 @@ export function BoutiqueBlock({ settings }: { settings: BoutiqueSettings }) {
           )}
           <Link
             href={settings.ctaLink}
-            style={{ display: "inline-flex", height: 48, padding: "0 26px", borderRadius: 10, background: colors.primary, color: "#fff", font: `700 15px ${fonts.ui}`, alignItems: "center" }}
+            style={{ display: "inline-flex", height: 48, padding: "0 26px", borderRadius: 10, background: storeColors.primary, color: storeColors.onPrimary, font: `700 15px ${fonts.ui}`, alignItems: "center" }}
           >
             {settings.ctaLabel}
           </Link>

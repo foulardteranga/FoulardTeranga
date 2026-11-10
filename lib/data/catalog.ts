@@ -96,12 +96,31 @@ export function isNewProduct(createdAt: string | Date | undefined, now: Date = n
   return created >= previousWeekStart && created < nextWeekStart;
 }
 
+/** Clé de couleur stable à partir d'un nom de teinte saisi par la gérante (« Bleu roi » → « bleu roi »). */
+export function colorKey(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Le filtre couleur accepte un nom de teinte (variantes actives, clé `colorKey`)
+ * ou un hex (produits hérités sans variantes, liens existants).
+ */
+export function productMatchesColor(p: Product, color: string): boolean {
+  if (color.startsWith("#")) {
+    const hex = color.toLowerCase();
+    return p.colors.some((c) => c.toLowerCase() === hex) ||
+      (p.variants ?? []).some((v) => v.active && v.colorHex.toLowerCase() === hex);
+  }
+  const key = colorKey(color);
+  return (p.variants ?? []).some((v) => v.active && colorKey(v.colorName) === key);
+}
+
 /** Filtrage + tri du catalogue pour l'écran Catalogue de la vitrine. */
 export function filterCatalog(products: Product[], filters: CatalogFilters): Product[] {
   let list = products.filter((p) => filters.cat === "Tous" || p.cat === filters.cat);
   if (filters.isNew) list = list.filter((p) => isNewProduct(p.createdAt));
-  if (filters.color) list = list.filter((p) => p.colors.includes(filters.color));
-  if (filters.motif) list = list.filter((p) => p.motif === filters.motif);
+  if (filters.color) list = list.filter((p) => productMatchesColor(p, filters.color));
+  if (filters.motif) list = list.filter((p) => colorKey(p.motif) === colorKey(filters.motif));
   list = list.filter((p) => p.price <= filters.priceMax);
   const q = filters.query.trim().toLowerCase();
   if (q) {

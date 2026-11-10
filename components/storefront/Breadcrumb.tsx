@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 
 export interface BreadcrumbItem {
   label: string;
@@ -13,7 +14,7 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
         <span key={item.label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {i > 0 && <span style={{ color: "#C7BFB2" }}>/</span>}
           {item.href ? (
-            <Link href={item.href} style={{ color: colors.primary }}>{item.label}</Link>
+            <Link href={item.href} style={{ color: storeColors.primaryText }}>{item.label}</Link>
           ) : (
             <span style={{ color: colors.ink, fontWeight: 600 }}>{item.label}</span>
           )}

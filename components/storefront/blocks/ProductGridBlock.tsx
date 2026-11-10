@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { newestProducts } from "@/lib/data/catalog";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -27,7 +28,7 @@ export function ProductGridBlock({ settings, products = [] }: { settings: GridSe
                 {settings.title}
               </h2>
             </div>
-            <Link href="/catalogue" style={{ font: `600 14px ${fonts.ui}`, color: colors.primary, whiteSpace: "nowrap" }}>
+            <Link href="/catalogue" style={{ font: `600 14px ${fonts.ui}`, color: storeColors.primaryText, whiteSpace: "nowrap" }}>
               Tout voir →
             </Link>
           </div>

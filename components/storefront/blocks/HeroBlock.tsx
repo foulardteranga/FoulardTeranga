@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { stripe } from "@/lib/theme/storefront";
 import type { HeroSettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
@@ -234,8 +235,8 @@ export function HeroBlock({ settings }: { settings: HeroSettings }) {
                     height: 48,
                     padding: "0 26px",
                     borderRadius: 10,
-                    background: "#D07A34",
-                    color: "#fff",
+                    background: storeColors.accent,
+                    color: storeColors.onAccent,
                     font: `700 15px ${fonts.ui}`,
                     display: "flex",
                     alignItems: "center",

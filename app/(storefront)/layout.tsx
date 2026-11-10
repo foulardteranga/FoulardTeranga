@@ -10,6 +10,7 @@ import { StoreUnavailable } from "@/components/storefront/StoreUnavailable";
 import { getCurrentTenantOrNull } from "@/lib/tenant";
 import { getTenantSettings } from "@/lib/data/tenant.server";
 import { DEFAULT_STORE_DESCRIPTION, truncate } from "@/lib/storefront/seo";
+import { storefrontThemeVars } from "@/lib/theme/storefrontTheme";
 
 /**
  * Métadonnées publiques de la boutique. Remplace celles du layout racine
@@ -55,12 +56,15 @@ export default async function StorefrontLayout({ children }: { children: React.R
   // avec un message, pas un 404 qui laisserait croire à une erreur de domaine.
   if (tenant.status === "suspended") return <StoreUnavailable tenantName={tenant.name} />;
 
-  const { phone } = await getTenantSettings();
+  const settings = await getTenantSettings();
+  // Thème de la boutique (écran Personnalisation) → variables CSS lues par
+  // tous les composants vitrine via `storeColors`.
+  const themeVars = storefrontThemeVars(settings);
   return (
-    <div style={{ minHeight: "100vh", background: "#FAF7F2", color: "#1E1B18", display: "flex", flexDirection: "column" }}>
+    <div style={{ ...themeVars, minHeight: "100vh", background: "#FAF7F2", color: "#1E1B18", display: "flex", flexDirection: "column" }}>
       <StoreOfflineBanner />
-      <StoreHeader />
-      <MobileMenu whatsappPhone={phone} />
+      <StoreHeader shopName={settings.shopName} />
+      <MobileMenu whatsappPhone={settings.phone} shopName={settings.shopName} />
       <main style={{ flex: 1 }}>{children}</main>
       <BottomTab />
       <StoreToast />

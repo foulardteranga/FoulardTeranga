@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { stripe } from "@/lib/theme/storefront";
@@ -204,7 +205,7 @@ export function ProductView({ product, related }: { product: Product; related: P
               <Icon
                 path={ICONS.heart}
                 size={20}
-                fill={fav ? colors.accent : "none"}
+                fill={fav ? storeColors.accent : "none"}
                 stroke={colors.ink}
                 strokeWidth={1.75}
               />
@@ -227,7 +228,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                       overflow: "hidden",
                       padding: 0,
                       cursor: "pointer",
-                      border: isActive ? `2px solid ${colors.primary}` : "1px solid rgba(30,27,24,.1)",
+                      border: isActive ? `2px solid ${storeColors.primary}` : "1px solid rgba(30,27,24,.1)",
                       background: "none",
                     }}
                   >
@@ -245,7 +246,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                     aspectRatio: "1",
                     borderRadius: 10,
                     background: stripe(hex),
-                    border: hex === currentColorHex ? `2px solid ${colors.primary}` : "1px solid rgba(30,27,24,.1)",
+                    border: hex === currentColorHex ? `2px solid ${storeColors.primary}` : "1px solid rgba(30,27,24,.1)",
                   }}
                 />
               ))}
@@ -262,7 +263,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                 font: `700 11px ${fonts.ui}`,
                 padding: "4px 9px",
                 borderRadius: 6,
-                background: product.badge.includes("★") ? "#1E1B18" : colors.accent,
+                background: product.badge.includes("★") ? "#1E1B18" : storeColors.accent,
                 color: "#fff",
                 marginBottom: 12,
               }}
@@ -284,7 +285,7 @@ export function ProductView({ product, related }: { product: Product; related: P
           </h1>
           <div style={{ fontSize: 14, color: colors.muted, marginBottom: 16 }}>{product.variant}</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 16 }}>
-            <span style={{ fontSize: 28, fontWeight: 700, color: colors.primary }}>{money(product.price)}</span>
+            <span style={{ fontSize: 28, fontWeight: 700, color: storeColors.primaryText }}>{money(product.price)}</span>
             {product.oldPrice && (
               <span style={{ fontSize: 15, color: "#9a8f7d", textDecoration: "line-through" }}>
                 {fmt(product.oldPrice)}
@@ -469,9 +470,9 @@ export function ProductView({ product, related }: { product: Product; related: P
                     borderRadius: 8,
                     font: `600 13.5px ${fonts.ui}`,
                     cursor: "pointer",
-                    border: `1.5px solid ${active ? colors.primary : colors.borderField}`,
-                    background: active ? colors.primary : "#fff",
-                    color: active ? "#fff" : colors.ink,
+                    border: `1.5px solid ${active ? storeColors.primary : colors.borderField}`,
+                    background: active ? storeColors.primary : "#fff",
+                    color: active ? storeColors.onPrimary : colors.ink,
                   }}
                 >
                   {len}
@@ -493,8 +494,8 @@ export function ProductView({ product, related }: { product: Product; related: P
                 padding: "0 24px",
                 border: "none",
                 borderRadius: 10,
-                background: soldOut ? "#C7C1B6" : colors.primary,
-                color: "#fff",
+                background: soldOut ? "#C7C1B6" : storeColors.primary,
+                color: storeColors.onPrimary,
                 font: `700 15px ${fonts.ui}`,
                 cursor: soldOut ? "not-allowed" : "pointer",
                 boxShadow: soldOut ? "none" : "0 4px 14px rgba(0,0,0,0.08)",
@@ -511,10 +512,10 @@ export function ProductView({ product, related }: { product: Product; related: P
               width: "100%",
               height: 50,
               marginTop: 12,
-              border: `1.5px solid ${soldOut ? "#D6D0C5" : colors.primary}`,
+              border: `1.5px solid ${soldOut ? "#D6D0C5" : storeColors.primary}`,
               borderRadius: 10,
               background: soldOut ? "#F5F3EF" : "#fff",
-              color: soldOut ? "#A39A8F" : colors.primary,
+              color: soldOut ? "#A39A8F" : storeColors.primaryText,
               font: `600 15px ${fonts.ui}`,
               cursor: soldOut ? "not-allowed" : "pointer",
               transition: "all .15s ease",
@@ -605,8 +606,8 @@ export function ProductView({ product, related }: { product: Product; related: P
             padding: "0 20px",
             border: "none",
             borderRadius: 10,
-            background: soldOut ? "#C7C1B6" : colors.primary,
-            color: "#fff",
+            background: soldOut ? "#C7C1B6" : storeColors.primary,
+            color: storeColors.onPrimary,
             font: `700 15px ${fonts.ui}`,
             cursor: soldOut ? "not-allowed" : "pointer",
             flexShrink: 0,

@@ -1,6 +1,7 @@
 "use client";
 
 import { fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { useStorefront } from "@/lib/store/useStorefront";
 import type { NewsSettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
@@ -26,7 +27,7 @@ export function NewsletterBlock({ settings }: { settings: NewsSettings }) {
               />
               <button
                 onClick={() => showToast("Inscription enregistrée · +25 points", "success")}
-                style={{ height: 48, padding: "0 24px", border: "none", borderRadius: 10, background: "#D07A34", color: "#fff", font: `700 15px ${fonts.ui}`, cursor: "pointer" }}
+                style={{ height: 48, padding: "0 24px", border: "none", borderRadius: 10, background: storeColors.accent, color: storeColors.onAccent, font: `700 15px ${fonts.ui}`, cursor: "pointer" }}
               >
                 {settings.buttonLabel}
               </button>
