@@ -15,6 +15,12 @@ import { toCustomer } from "@/lib/data/customers.server";
 import { initials } from "@/lib/format";
 import { validatePromo, applyDiscounts } from "@/lib/discounts/engine";
 import { findPromoByCode } from "@/lib/data/promos.server";
+import {
+  withOrderRefRetry,
+  OrderRefExhaustedError,
+  ORDER_REF_ERROR_MESSAGES,
+  errorSummary,
+} from "@/lib/orders/orderRefRetry";
 
 import { type PosPaymentMethod } from "@/lib/payments/labels";
 import type { Customer } from "@/lib/data/types";
@@ -54,10 +60,14 @@ export async function encaisserVente(
   const parsed = posSaleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Informations invalides." };
 
+  let tenantId: string | null = null;
   try {
     const tenant = await getCurrentTenant();
+    tenantId = tenant.id;
 
-    const result = await prisma.$transaction(async (tx) => {
+    // Transaction rejouée si le numéro #TER-… est déjà pris (voir orderRefRetry.ts) :
+    // l'annulation défait aussi la baisse de stock, les points et le compteur promo.
+    const result = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { tenantId: tenant.id, id: { in: parsed.data.lines.map((l) => l.productId) } },
         include: { variants: true },
@@ -236,7 +246,8 @@ export async function encaisserVente(
         effectiveChange,
         splitPaymentsData,
       };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 }),
+    { action: "encaisserVente", tenantId: tenant.id });
 
     revalidatePath("/admin/commandes");
     revalidatePath("/admin/tableau-de-bord");
@@ -272,6 +283,7 @@ export async function encaisserVente(
       },
     };
   } catch (err) {
+    if (err instanceof OrderRefExhaustedError) return { ok: false, error: ORDER_REF_ERROR_MESSAGES.pos };
     const message = err instanceof Error ? err.message : "";
     const known =
       message.startsWith("Produit introuvable") ||
@@ -282,6 +294,7 @@ export async function encaisserVente(
       message.startsWith("Code promo : ") ||
       message.startsWith("Le total des paiements fractionnés") ||
       message.startsWith("Le paiement mixte");
+    if (!known) console.error("[encaisserVente] échec inattendu", { tenantId, error: errorSummary(err) });
     return { ok: false, error: known ? message : "Une erreur est survenue, réessayez." };
   }
 }
