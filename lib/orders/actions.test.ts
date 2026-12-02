@@ -24,6 +24,10 @@ const mockPrisma = vi.hoisted(() => ({
   order: {
     findFirst: vi.fn(),
     update: vi.fn(),
+    create: vi.fn(),
+  },
+  notification: {
+    create: vi.fn(),
   },
   orderStatusEvent: {
     create: vi.fn(),
@@ -36,6 +40,7 @@ const mockPrisma = vi.hoisted(() => ({
   },
   product: {
     update: vi.fn(),
+    findMany: vi.fn(),
   },
   stockMovement: {
     create: vi.fn(),
@@ -64,7 +69,8 @@ vi.mock("@/lib/customers/applyLoyaltyOrder", () => ({
   applyLoyaltyOrder: vi.fn(async () => ({ customerId: null })),
 }));
 
-import { submitWebOrder, confirmOrder } from "./actions";
+import { submitWebOrder, confirmOrder, createCustomOrder } from "./actions";
+import { ORDER_REF_EXHAUSTED_MESSAGE } from "./orderRefRetry";
 
 const validKyc = { name: "Awa Diop", place: "Cocody", phone: "0102030405", note: "", wa: true };
 
@@ -125,5 +131,78 @@ describe("confirmOrder — commande personnalisée (isCustom: true)", () => {
     expect(mockPrisma.productVariant.update).not.toHaveBeenCalled();
     expect(mockPrisma.product.update).not.toHaveBeenCalled();
     expect(mockPrisma.stockMovement.create).not.toHaveBeenCalled();
+  });
+});
+
+/** Violation d'unicité sur Order.ref, telle que levée par Prisma 7 + @prisma/adapter-pg. */
+function refConflict() {
+  return Object.assign(new Error("Unique constraint failed on the fields: (`ref`)"), {
+    name: "PrismaClientKnownRequestError",
+    code: "P2002",
+    meta: { driverAdapterError: { cause: { kind: "UniqueConstraintViolation", constraint: { fields: ["ref"] } } } },
+  });
+}
+
+describe("numéro de commande déjà pris (P2002 sur ref)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.order.create.mockReset();
+    tenantState.status = "active";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  const customInput = { clientName: "Awa Diop", place: "Cocody", phone: "0102030405", total: 25000 };
+
+  it("createCustomOrder rejoue la transaction et renvoie le numéro suivant", async () => {
+    mockPrisma.order.create
+      .mockRejectedValueOnce(refConflict())
+      .mockResolvedValueOnce({ id: "o2", ref: "#TER-2721", clientName: "Awa Diop", total: 25000 });
+
+    const result = await createCustomOrder(customInput);
+
+    expect(result).toEqual({ ok: true, ref: "#TER-2721" });
+    expect(mockPrisma.order.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("createCustomOrder renvoie un message clair après épuisement des essais", async () => {
+    mockPrisma.order.create.mockRejectedValue(refConflict());
+
+    const result = await createCustomOrder(customInput);
+
+    expect(result).toEqual({ ok: false, error: ORDER_REF_EXHAUSTED_MESSAGE });
+    expect(mockPrisma.order.create).toHaveBeenCalledTimes(3);
+  });
+
+  it("submitWebOrder garde un message clair et alerte la gérante pour qu'elle recontacte la cliente", async () => {
+    mockPrisma.product.findMany.mockResolvedValue([{ id: "p1", name: "Foulard Wax", price: 12000, variants: [] }]);
+    mockPrisma.order.create.mockRejectedValue(refConflict());
+
+    const result = await submitWebOrder(validKyc, [{ productId: "p1", qty: 1 }]);
+
+    expect(result).toEqual({ ok: false, error: ORDER_REF_EXHAUSTED_MESSAGE });
+    expect(mockPrisma.order.create).toHaveBeenCalledTimes(3);
+    expect(mockPrisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: "t1",
+        title: "Commande non enregistrée",
+        body: expect.stringContaining("0102030405"),
+      }),
+    });
+  });
+
+  it("submitWebOrder réussit au 2e essai sans alerte d'échec", async () => {
+    mockPrisma.product.findMany.mockResolvedValue([{ id: "p1", name: "Foulard Wax", price: 12000, variants: [] }]);
+    mockPrisma.order.create
+      .mockRejectedValueOnce(refConflict())
+      .mockResolvedValueOnce({ id: "o3", ref: "#TER-2722", clientName: "Awa Diop", total: 12000 });
+
+    const result = await submitWebOrder(validKyc, [{ productId: "p1", qty: 1 }]);
+
+    expect(result).toEqual({ ok: true, ref: "#TER-2722", id: "o3" });
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ title: "Nouvelle commande" }),
+    });
   });
 });
