@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { colors, fonts } from "@/lib/theme/tokens";
 import { Icon, ICONS } from "@/components/ui/Icon";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/orders/actions";
 import { OrderStatusTimeline } from "@/components/orders/OrderStatusTimeline";
 import { CustomOrderModal } from "@/components/orders/CustomOrderModal";
+import { ImageLightbox, type LightboxImage } from "@/components/dashboard/ImageLightbox";
 import { PAYMENT_LABELS } from "@/lib/payments/labels";
 import type { OrderStatusEventView } from "@/lib/data/orders.server";
 import type { Order, OrderStatus } from "@/lib/data/types";
@@ -461,6 +462,9 @@ function OrderDetail({
   onDelete: () => void;
 }) {
   const meta = statusMeta[status];
+  // Photo affichée en grand (article du panier ou modèle d'une commande personnalisée).
+  const [zoomed, setZoomed] = useState<LightboxImage | null>(null);
+  const closeZoom = useCallback(() => setZoomed(null), []);
   const actionable = status === "nouvelle";
   const canPrepare = status === "confirmee";
   const canDeliver = status === "preparation";
@@ -575,8 +579,28 @@ function OrderDetail({
                 </div>
               )}
               {o.customModelImageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={o.customModelImageUrl} alt="Photo du modèle" style={{ width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 9 }} />
+                <button
+                  type="button"
+                  className="ft-zoomable"
+                  onClick={() =>
+                    setZoomed({
+                      src: o.customModelImageUrl!,
+                      alt: "Photo du modèle de la commande personnalisée",
+                      caption: o.customModel ? `Modèle : ${o.customModel}` : undefined,
+                    })
+                  }
+                  aria-label="Agrandir la photo du modèle"
+                  style={{ display: "block", width: "100%", padding: 0, border: "none", borderRadius: 9, background: "none", cursor: "zoom-in", position: "relative" }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={o.customModelImageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 9 }} />
+                  <span
+                    aria-hidden
+                    style={{ position: "absolute", right: 8, bottom: 8, padding: "4px 9px", borderRadius: 999, background: "rgba(18,16,14,.66)", color: "#fff", font: `600 11.5px ${fonts.ui}` }}
+                  >
+                    Agrandir
+                  </span>
+                </button>
               )}
               {o.customDueDate && (
                 <div style={{ color: colors.muted }}>
@@ -606,16 +630,30 @@ function OrderDetail({
           {o.lines.map((li, i) => (
             <div key={i} style={{ display: "flex", gap: 11, alignItems: "center", padding: "10px 13px", borderBottom: `1px solid ${colors.faintLine}` }}>
               {li.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={li.image}
-                  alt={li.variantName ? `${li.name} — ${li.variantName}` : li.name}
-                  style={{ width: 44, height: 44, borderRadius: 9, flex: "none", objectFit: "cover", background: colors.rowAlt }}
-                />
+                <button
+                  type="button"
+                  className="ft-zoomable"
+                  onClick={() =>
+                    setZoomed({
+                      src: li.image!,
+                      alt: li.variantName ? `${li.name} — ${li.variantName}` : li.name,
+                      caption: li.variantName ? `${li.name} — Couleur : ${li.variantName}` : li.name,
+                    })
+                  }
+                  aria-label={`Agrandir la photo de ${li.name}${li.variantName ? ` (${li.variantName})` : ""}`}
+                  style={{ width: 64, height: 64, padding: 0, border: "none", borderRadius: 10, flex: "none", background: "none", cursor: "zoom-in" }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={li.image}
+                    alt=""
+                    style={{ display: "block", width: 64, height: 64, borderRadius: 10, objectFit: "cover", background: colors.rowAlt }}
+                  />
+                </button>
               ) : (
                 <div
                   aria-hidden
-                  style={{ width: 44, height: 44, borderRadius: 9, flex: "none", background: li.colorHex ?? colors.rowAlt, border: `1px solid ${colors.borderSoft}` }}
+                  style={{ width: 64, height: 64, borderRadius: 10, flex: "none", background: li.colorHex ?? colors.rowAlt, border: `1px solid ${colors.borderSoft}` }}
                 />
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -805,6 +843,7 @@ function OrderDetail({
           )
         )}
       </div>
+      {zoomed && <ImageLightbox image={zoomed} onClose={closeZoom} />}
     </>
   );
 }

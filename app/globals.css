@@ -201,6 +201,18 @@ textarea {
   scroll-snap-align: start;
 }
 
+/* Image cliquable pour l'agrandir (détail de commande). */
+.ft-zoomable {
+  transition: opacity .15s ease;
+}
+.ft-zoomable:hover {
+  opacity: .88;
+}
+.ft-zoomable:focus-visible {
+  outline: 2px solid var(--color-primary, #26326b);
+  outline-offset: 2px;
+}
+
 /* Filtres par statut (écran Commandes) : une ligne, défilante au doigt sur mobile. */
 .ft-status-tabs {
   display: flex;
