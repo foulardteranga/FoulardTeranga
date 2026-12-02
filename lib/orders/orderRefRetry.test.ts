@@ -1,102 +1,75 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   isOrderRefConflict,
   withOrderRefRetry,
   OrderRefExhaustedError,
-  ORDER_REF_MAX_ATTEMPTS,
-} from "./orderRefRetry";
+  ORDER_REF_EXHAUSTED_MESSAGE,
+} from "@/lib/orders/orderRefRetry";
 
-/** Erreur telle que Prisma 7 + @prisma/adapter-pg la lève sur une violation d'unicité. */
-function adapterP2002(fields?: string[]) {
+/** Forme réelle d'un doublon remonté par Prisma 7 + @prisma/adapter-pg. */
+function uniqueViolation(fields: string[] | undefined) {
   return Object.assign(new Error("Unique constraint failed"), {
-    name: "PrismaClientKnownRequestError",
     code: "P2002",
     meta: {
-      modelName: "Order",
       driverAdapterError: {
-        cause: {
-          kind: "UniqueConstraintViolation",
-          originalCode: "23505",
-          constraint: fields ? { fields } : undefined,
-        },
+        cause: { kind: "UniqueConstraintViolation", constraint: fields ? { fields } : undefined },
       },
     },
   });
 }
 
 describe("isOrderRefConflict", () => {
-  it("reconnaît un P2002 sur la colonne ref (format driver adapter)", () => {
-    expect(isOrderRefConflict(adapterP2002(["ref"]))).toBe(true);
+  it("detects a duplicate on the order number", () => {
+    expect(isOrderRefConflict(uniqueViolation(["ref"]))).toBe(true);
   });
 
-  it("reconnaît un P2002 au format historique meta.target", () => {
+  it("detects the legacy meta.target shape", () => {
     const err = Object.assign(new Error("x"), { code: "P2002", meta: { target: ["ref"] } });
     expect(isOrderRefConflict(err)).toBe(true);
-    const byIndex = Object.assign(new Error("x"), { code: "P2002", meta: { target: "Order_ref_key" } });
-    expect(isOrderRefConflict(byIndex)).toBe(true);
   });
 
-  it("traite une violation d'unicité sans détail de colonne comme un conflit de numéro (nouvel essai sans risque)", () => {
-    expect(isOrderRefConflict(adapterP2002())).toBe(true);
+  it("ignores a duplicate on another column", () => {
+    expect(isOrderRefConflict(uniqueViolation(["phone"]))).toBe(false);
   });
 
-  it("ignore un P2002 qui porte explicitement sur une autre colonne", () => {
-    expect(isOrderRefConflict(adapterP2002(["code"]))).toBe(false);
+  it("ignores a duplicate whose column is unknown", () => {
+    expect(isOrderRefConflict(uniqueViolation(undefined))).toBe(false);
   });
 
-  it("ignore les autres erreurs", () => {
+  it("ignores any other error", () => {
     expect(isOrderRefConflict(new Error("Stock insuffisant pour X."))).toBe(false);
-    expect(isOrderRefConflict(Object.assign(new Error("x"), { code: "P2034" }))).toBe(false);
     expect(isOrderRefConflict(null)).toBe(false);
     expect(isOrderRefConflict("P2002")).toBe(false);
   });
 });
 
 describe("withOrderRefRetry", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("returns the result on first success", async () => {
+    const fn = vi.fn().mockResolvedValue("ok");
+    await expect(withOrderRefRetry(fn)).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  const ctx = { action: "submitWebOrder", tenantId: "t1" };
-
-  it("renvoie le résultat dès le premier essai réussi", async () => {
-    const run = vi.fn(async () => "ok");
-    await expect(withOrderRefRetry(run, ctx)).resolves.toBe("ok");
-    expect(run).toHaveBeenCalledTimes(1);
+  it("retries after a duplicate order number and succeeds", async () => {
+    const fn = vi.fn().mockRejectedValueOnce(uniqueViolation(["ref"])).mockResolvedValue("ok");
+    const onRetry = vi.fn();
+    await expect(withOrderRefRetry(fn, { onRetry })).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(onRetry).toHaveBeenCalledWith(1);
   });
 
-  it("relance la transaction après un conflit de numéro puis réussit", async () => {
-    const run = vi
-      .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(adapterP2002(["ref"]))
-      .mockResolvedValueOnce("#TER-2721");
-    await expect(withOrderRefRetry(run, ctx)).resolves.toBe("#TER-2721");
-    expect(run).toHaveBeenCalledTimes(2);
-    expect(console.warn).toHaveBeenCalledWith(
-      "[order-ref] conflit de numéro, nouvel essai",
-      expect.objectContaining({ action: "submitWebOrder", tenantId: "t1", attempt: 1 })
-    );
+  it("gives up after the maximum attempts with a dedicated error", async () => {
+    const fn = vi.fn().mockRejectedValue(uniqueViolation(["ref"]));
+    const err = await withOrderRefRetry(fn, { attempts: 3 }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OrderRefExhaustedError);
+    expect((err as Error).message).toBe(ORDER_REF_EXHAUSTED_MESSAGE);
+    expect(fn).toHaveBeenCalledTimes(3);
   });
 
-  it(`abandonne après ${ORDER_REF_MAX_ATTEMPTS} conflits avec une erreur dédiée et un log d'erreur`, async () => {
-    const run = vi.fn(async () => {
-      throw adapterP2002(["ref"]);
-    });
-    await expect(withOrderRefRetry(run, ctx)).rejects.toBeInstanceOf(OrderRefExhaustedError);
-    expect(run).toHaveBeenCalledTimes(ORDER_REF_MAX_ATTEMPTS);
-    expect(console.error).toHaveBeenCalledWith(
-      "[order-ref] numéro de commande impossible à attribuer",
-      expect.objectContaining({ action: "submitWebOrder", tenantId: "t1", attempts: ORDER_REF_MAX_ATTEMPTS })
-    );
-  });
-
-  it("ne relance pas une erreur métier et la propage telle quelle", async () => {
-    const business = new Error("Stock insuffisant pour Foulard.");
-    const run = vi.fn(async () => {
-      throw business;
-    });
-    await expect(withOrderRefRetry(run, ctx)).rejects.toBe(business);
-    expect(run).toHaveBeenCalledTimes(1);
+  it("does not retry other errors and rethrows them unchanged", async () => {
+    const business = new Error("Stock insuffisant pour X.");
+    const fn = vi.fn().mockRejectedValue(business);
+    await expect(withOrderRefRetry(fn)).rejects.toBe(business);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });

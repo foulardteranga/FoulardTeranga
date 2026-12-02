@@ -121,17 +121,19 @@ pratiquement illimité de commandes. Aucun `ALTER SEQUENCE` n'est nécessaire.
 
 ## 5. Mise en œuvre (solution B + garde-fous) — 2026-12-02
 
+La solution B est sur `main` (commit `b20a94d`) :
+
 - `lib/orders/orderRefRetry.ts` : `withOrderRefRetry` rejoue la transaction (3 essais max) sur P2002 visant
-  `Order.ref`. Le format Prisma 7 + `@prisma/adapter-pg` (`meta.driverAdapterError.cause.constraint.fields`)
-  et le format historique (`meta.target`) sont tous deux reconnus. Après épuisement, l'erreur
-  `OrderRefExhaustedError` est levée et un log `console.error` est écrit.
-- Branché dans `submitWebOrder`, `createCustomOrder` (`lib/orders/actions.ts`) et `encaisserVente`
-  (`lib/pos/actions.ts`), avec un message clair pour chaque parcours (`ORDER_REF_ERROR_MESSAGES`).
-- Vitrine : après épuisement, notification à la gérante « Demande de commande non enregistrée »
-  avec nom et téléphone de la cliente pour la recontacter (type `nouvelle_commande`, pour éviter une migration d'enum).
-- Les échecs inattendus de ces 3 actions sont désormais loggés (`errorSummary` : nom et code de l'erreur, sans
-  données KYC).
-- `npm run check:order-ref` : contrôle lecture seule de la séquence. Il sort en code 1 et affiche le correctif
-  `setval` (sans jamais l'exécuter) si un doublon futur est possible.
-- `prisma/seed.sql` : `setval(greatest(...))` après les numéros écrits en dur ; la séquence n'est jamais reculée.
+  `Order.ref`. Les formats Prisma 7 + `@prisma/adapter-pg` et historique (`meta.target`) sont reconnus. Après
+  épuisement, l'erreur `OrderRefExhaustedError` est levée avec un message clair (`ORDER_REF_EXHAUSTED_MESSAGE`).
+- Branché dans `submitWebOrder`, `createCustomOrder` et `encaisserVente`. Le test
+  `orderRefRetry-coverage.test.ts` vérifie que toute Server Action qui crée une commande passe par ce helper.
+- Vitrine : après épuisement, notification « Commande non enregistrée » à la gérante, avec nom et téléphone
+  de la cliente pour la recontacter.
+- Logs structurés (`lib/orders/logOrderError.ts`) pour les conflits, les épuisements et les échecs inattendus.
+- `prisma/seed.sql` réaligne la séquence après ses numéros écrits en dur.
+- Contrôles lecture seule après un import ou une restauration :
+  - `scripts/sql/check-order-ref-sequence.sql`, à coller dans l'éditeur SQL Supabase ;
+  - `npm run check:order-ref` (`scripts/check-order-ref-sequence.ts`), même contrôle en ligne de commande.
+    Il sort en code 1 et affiche le correctif `setval` sans jamais l'exécuter.
 - Aucune migration, aucune modification RLS, aucune écriture en base.

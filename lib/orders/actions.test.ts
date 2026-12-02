@@ -70,7 +70,7 @@ vi.mock("@/lib/customers/applyLoyaltyOrder", () => ({
 }));
 
 import { submitWebOrder, confirmOrder, createCustomOrder } from "./actions";
-import { ORDER_REF_ERROR_MESSAGES } from "./orderRefRetry";
+import { ORDER_REF_EXHAUSTED_MESSAGE } from "./orderRefRetry";
 
 const validKyc = { name: "Awa Diop", place: "Cocody", phone: "0102030405", note: "", wa: true };
 
@@ -170,7 +170,7 @@ describe("numéro de commande déjà pris (P2002 sur ref)", () => {
 
     const result = await createCustomOrder(customInput);
 
-    expect(result).toEqual({ ok: false, error: ORDER_REF_ERROR_MESSAGES.custom });
+    expect(result).toEqual({ ok: false, error: ORDER_REF_EXHAUSTED_MESSAGE });
     expect(mockPrisma.order.create).toHaveBeenCalledTimes(3);
   });
 
@@ -180,12 +180,12 @@ describe("numéro de commande déjà pris (P2002 sur ref)", () => {
 
     const result = await submitWebOrder(validKyc, [{ productId: "p1", qty: 1 }]);
 
-    expect(result).toEqual({ ok: false, error: ORDER_REF_ERROR_MESSAGES.web });
+    expect(result).toEqual({ ok: false, error: ORDER_REF_EXHAUSTED_MESSAGE });
     expect(mockPrisma.order.create).toHaveBeenCalledTimes(3);
     expect(mockPrisma.notification.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         tenantId: "t1",
-        title: "Demande de commande non enregistrée",
+        title: "Commande non enregistrée",
         body: expect.stringContaining("0102030405"),
       }),
     });

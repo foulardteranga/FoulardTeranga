@@ -1,106 +1,75 @@
 /**
- * Garde-fou des numéros de commande (#TER-NNNN).
+ * Filet de sécurité sur le numéro de commande (`Order.ref`, `#TER-NNNN`).
  *
- * `Order.ref` est généré par la base (`'#TER-' || nextval('orders_ref_seq')`)
- * et protégé par l'index unique `Order_ref_key`. Si un numéro existe déjà
- * (import, INSERT manuel, séquence désynchronisée), Postgres lève une
- * violation d'unicité → Prisma P2002 et la transaction est annulée en entier.
- * Comme `nextval` est consommé même en cas d'annulation, rejouer la
- * transaction obtient le numéro suivant : on relance donc automatiquement
- * quelques fois avant d'abandonner proprement.
- *
- * Voir docs/analyse-numeros-commande.md.
+ * Le numéro vient d'une séquence Postgres (bigint, NO CYCLE) : en temps normal
+ * elle ne produit jamais deux fois le même numéro. Un doublon ne peut venir que
+ * d'une intervention extérieure (import, restauration, insertion SQL manuelle
+ * au-dessus de la séquence). Dans ce cas l'insertion échoue sur l'index unique
+ * et la transaction est annulée en entier (aucun stock touché). Comme
+ * `nextval` est consommé même en cas d'échec, relancer la transaction obtient
+ * le numéro suivant : on réessaie donc automatiquement avant d'abandonner.
  */
 
 export const ORDER_REF_MAX_ATTEMPTS = 3;
 
-/** Messages affichés quand tous les essais ont échoué (rien n'a été enregistré). */
-export const ORDER_REF_ERROR_MESSAGES = {
-  web: "Votre demande n'a pas pu être enregistrée pour le moment. Votre panier est conservé : réessayez dans un instant.",
-  custom: "Numéro de commande indisponible : la commande n'a pas été enregistrée. Réessayez dans un instant.",
-  pos: "Numéro de commande indisponible : la vente n'a pas été enregistrée. Réessayez dans un instant.",
-} as const;
+export const ORDER_REF_EXHAUSTED_MESSAGE =
+  "Impossible d'attribuer un numéro de commande pour le moment. Rien n'a été perdu : réessayez dans un instant.";
 
-/** Levée quand tous les essais ont buté sur un numéro déjà pris. */
+/** Levée quand tous les essais sont tombés sur un numéro déjà pris. */
 export class OrderRefExhaustedError extends Error {
-  constructor(public readonly attempts: number) {
-    super("Numéro de commande impossible à attribuer.");
+  readonly attempts: number;
+  constructor(attempts: number) {
+    super(ORDER_REF_EXHAUSTED_MESSAGE);
     this.name = "OrderRefExhaustedError";
+    this.attempts = attempts;
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
 }
 
-/** Colonnes ou index cités par l'erreur, quel que soit le format Prisma (historique ou driver adapter). */
-function conflictTargets(meta: Record<string, unknown>): string[] | null {
-  const target = meta.target;
-  if (typeof target === "string") return [target];
-  if (Array.isArray(target)) return target.filter((t): t is string => typeof t === "string");
-
-  // Prisma 7 + @prisma/adapter-pg : meta.driverAdapterError.cause.constraint = { fields } | { index }
-  const adapterError = meta.driverAdapterError;
-  if (!isRecord(adapterError) || !isRecord(adapterError.cause)) return null;
-  const constraint = adapterError.cause.constraint;
-  if (!isRecord(constraint)) return null;
-  if (Array.isArray(constraint.fields)) {
-    return constraint.fields.filter((f): f is string => typeof f === "string");
-  }
-  if (typeof constraint.index === "string") return [constraint.index];
-  return null;
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
 /**
- * Vrai si l'erreur est une violation d'unicité (P2002) sur `Order.ref`.
- * Sans détail de colonne, on la traite aussi comme un conflit de numéro :
- * dans une création de commande, `ref` est la seule clé unique non aléatoire,
- * et rejouer une transaction annulée est sans risque.
+ * Vrai si l'erreur est une violation d'unicité Prisma (P2002) portant sur la
+ * colonne `ref`. Formes gérées : Prisma 7 + adaptateur pg
+ * (`meta.driverAdapterError.cause.constraint.fields`) et forme historique
+ * (`meta.target`).
  */
 export function isOrderRefConflict(err: unknown): boolean {
-  if (!isRecord(err) || err.code !== "P2002") return false;
-  const targets = conflictTargets(isRecord(err.meta) ? err.meta : {});
-  if (targets === null || targets.length === 0) return true;
-  return targets.some((t) => t === "ref" || t === "Order_ref_key");
+  if (!isRecord(err) || err.code !== "P2002" || !isRecord(err.meta)) return false;
+  const meta = err.meta;
+
+  const target = meta.target;
+  const targetFields = typeof target === "string" ? [target] : asStringArray(target);
+
+  const adapterError = isRecord(meta.driverAdapterError) ? meta.driverAdapterError : null;
+  const cause = adapterError && isRecord(adapterError.cause) ? adapterError.cause : null;
+  const constraint = cause && isRecord(cause.constraint) ? cause.constraint : null;
+  const adapterFields = constraint ? asStringArray(constraint.fields) : [];
+
+  return [...targetFields, ...adapterFields].some((f) => f === "ref" || f.endsWith("_ref_key"));
 }
 
 /**
- * Résumé loggable d'une erreur inattendue, sans données personnelles : les
- * messages des erreurs Prisma peuvent recopier les arguments de la requête
- * (nom, téléphone, lieu de la fiche KYC), on n'en garde que le nom et le code.
- */
-export function errorSummary(err: unknown): { name: string; code?: string; message?: string } {
-  if (!isRecord(err)) return { name: typeof err };
-  const name = typeof err.name === "string" ? err.name : "UnknownError";
-  const code = typeof err.code === "string" ? err.code : undefined;
-  if (name.startsWith("PrismaClient")) return { name, code };
-  const message = typeof err.message === "string" ? err.message.slice(0, 200) : undefined;
-  return { name, code, message };
-}
-
-/**
- * Exécute `run` (une transaction complète de création de commande) et la
- * rejoue sur conflit de numéro, jusqu'à ORDER_REF_MAX_ATTEMPTS essais.
- * Toute autre erreur est propagée telle quelle, sans nouvel essai.
+ * Exécute `fn` (une transaction de création de commande) et la relance si le
+ * numéro attribué est déjà pris. Toute autre erreur est relancée telle quelle.
  */
 export async function withOrderRefRetry<T>(
-  run: () => Promise<T>,
-  ctx: { action: string; tenantId: string }
+  fn: () => Promise<T>,
+  opts: { attempts?: number; onRetry?: (attempt: number) => void } = {}
 ): Promise<T> {
+  const attempts = Math.max(1, opts.attempts ?? ORDER_REF_MAX_ATTEMPTS);
   for (let attempt = 1; ; attempt++) {
     try {
-      return await run();
+      return await fn();
     } catch (err) {
       if (!isOrderRefConflict(err)) throw err;
-      if (attempt >= ORDER_REF_MAX_ATTEMPTS) {
-        console.error("[order-ref] numéro de commande impossible à attribuer", {
-          ...ctx,
-          attempts: attempt,
-          hint: "Vérifier la séquence : npm run check:order-ref",
-        });
-        throw new OrderRefExhaustedError(attempt);
-      }
-      console.warn("[order-ref] conflit de numéro, nouvel essai", { ...ctx, attempt });
+      if (attempt >= attempts) throw new OrderRefExhaustedError(attempts);
+      opts.onRetry?.(attempt);
     }
   }
 }

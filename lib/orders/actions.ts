@@ -23,7 +23,8 @@ import { getOrderStatusHistory, type OrderStatusEventView } from "@/lib/data/ord
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory/lowStockThreshold";
 import { orderArchiveSchema, orderDeleteSchema } from "@/lib/validators/orderArchive";
 import { recordOrderAuditLog } from "./audit";
-import { withOrderRefRetry, OrderRefExhaustedError, ORDER_REF_ERROR_MESSAGES, errorSummary } from "./orderRefRetry";
+import { OrderRefExhaustedError, withOrderRefRetry } from "./orderRefRetry";
+import { logOrderError, warnOrderRefRetry } from "./logOrderError";
 import type { OrderStatus } from "@/lib/generated/prisma/enums";
 
 /** Statuts pour lesquels confirmOrder a déjà déduit le stock (miroir de la condition dans confirmOrder). */
@@ -42,8 +43,8 @@ export async function submitWebOrder(
   // bloquante, elle dégrade simplement vers "aucune remise demandée".
   const parsedDiscounts = discountRequestSchema.safeParse(discounts ?? {});
   const safeDiscounts = parsedDiscounts.success ? parsedDiscounts.data : { pointsRequested: 0 };
+  let tenantId: string | undefined;
 
-  let tenantId: string | null = null;
   try {
     const tenant = await getCurrentTenant();
     tenantId = tenant.id;
@@ -56,7 +57,6 @@ export async function submitWebOrder(
       return { ok: false, error: "Cette boutique n'accepte plus de commandes pour le moment." };
     }
 
-    // Transaction rejouée si le numéro #TER-… est déjà pris (voir orderRefRetry.ts).
     const order = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { tenantId: tenant.id, id: { in: cartLines.map((l) => l.productId) } },
@@ -116,7 +116,7 @@ export async function submitWebOrder(
         data: { tenantId: tenant.id, orderId: created.id, status: "nouvelle" },
       });
       return created;
-    }, { maxWait: 10000, timeout: 10000 }), { action: "submitWebOrder", tenantId: tenant.id });
+    }, { maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("submitWebOrder", tenant.id, attempt) });
 
     await createNotification({
       tenantId: tenant.id,
@@ -131,27 +131,23 @@ export async function submitWebOrder(
     return { ok: true, ref: order.ref, id: order.id };
   } catch (err) {
     if (err instanceof OrderRefExhaustedError) {
-      // Rien n'a été enregistré : sans cette alerte, la gérante ne saurait
-      // jamais qu'une cliente a tenté de commander. On lui laisse de quoi
-      // la recontacter (notification visible owner/staff uniquement).
+      logOrderError("submitWebOrder", err, { tenantId, attempts: err.attempts });
+      // La demande n'est pas enregistrée : on prévient la gérante pour qu'elle
+      // puisse recontacter la cliente, au lieu d'un échec invisible côté back-office.
       if (tenantId) {
-        try {
-          await createNotification({
-            tenantId,
-            type: "nouvelle_commande",
-            title: "Demande de commande non enregistrée",
-            body: `${parsedKyc.data.name} · ${parsedKyc.data.phone} · à recontacter (numéro de commande indisponible)`,
-            href: "/admin/commandes",
-          });
-        } catch (notifyErr) {
-          console.error("[submitWebOrder] alerte gérante impossible", { tenantId, error: errorSummary(notifyErr) });
-        }
+        await createNotification({
+          tenantId,
+          type: "nouvelle_commande",
+          title: "Commande non enregistrée",
+          body: `${parsedKyc.data.name} · ${parsedKyc.data.phone} — numéro de commande indisponible, la cliente a été invitée à réessayer.`,
+          href: "/admin/commandes",
+        }).catch((notifyErr: unknown) => logOrderError("submitWebOrder", notifyErr, { tenantId, step: "notify" }));
       }
-      return { ok: false, error: ORDER_REF_ERROR_MESSAGES.web };
+      return { ok: false, error: err.message };
     }
     const message = err instanceof Error ? err.message : "";
     const known = message.startsWith("Produit introuvable") || message === "Quantité invalide." || message === "Le panier est vide.";
-    if (!known) console.error("[submitWebOrder] échec inattendu", { tenantId, error: errorSummary(err) });
+    if (!known) logOrderError("submitWebOrder", err, { tenantId });
     return { ok: false, error: known ? message : "Une erreur est survenue, réessayez." };
   }
 }
@@ -171,13 +167,10 @@ export async function createCustomOrder(
   const parsed = customOrderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Informations invalides." };
 
-  let tenantId: string | null = null;
   try {
     const tenant = await getCurrentTenant();
-    tenantId = tenant.id;
     const d = parsed.data;
 
-    // Transaction rejouée si le numéro #TER-… est déjà pris (voir orderRefRetry.ts).
     const order = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -201,7 +194,7 @@ export async function createCustomOrder(
         data: { tenantId: tenant.id, orderId: created.id, authorId: session.userId, status: "nouvelle" },
       });
       return created;
-    }, { maxWait: 10000, timeout: 10000 }), { action: "createCustomOrder", tenantId: tenant.id });
+    }, { maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("createCustomOrder", tenant.id, attempt) });
 
     await createNotification({
       tenantId: tenant.id,
@@ -215,8 +208,8 @@ export async function createCustomOrder(
     revalidatePath("/admin/tableau-de-bord");
     return { ok: true, ref: order.ref };
   } catch (err) {
-    if (err instanceof OrderRefExhaustedError) return { ok: false, error: ORDER_REF_ERROR_MESSAGES.custom };
-    console.error("[createCustomOrder] échec inattendu", { tenantId, error: errorSummary(err) });
+    logOrderError("createCustomOrder", err);
+    if (err instanceof OrderRefExhaustedError) return { ok: false, error: err.message };
     return { ok: false, error: "Une erreur est survenue, réessayez." };
   }
 }

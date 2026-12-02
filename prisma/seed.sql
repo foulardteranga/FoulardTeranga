@@ -32,16 +32,14 @@ insert into "Order" (id, "tenantId", ref, "customerId", "clientName", place, pho
   ('TER-0487', 'foulard-teranga', '#TER-0487', 'c6', 'Grace Kouassi', 'Riviera, Abidjan', '+225 01 19 82 73 64', 'Web', 'livree', false, 42000),
   ('TER-0486', 'foulard-teranga', '#TER-0486', 'c4', 'Fatou Bamba', 'Marcory, Abidjan', '+225 07 45 09 87 11', 'Web', 'refusee', false, 7000);
 
--- Garde-fou : ces numéros sont écrits en dur (hors séquence). On s'assure que
--- orders_ref_seq ne redonnera jamais l'un d'eux, sans jamais la faire reculer.
+-- Les numéros ci-dessus sont écrits en dur : on réaligne la séquence pour
+-- qu'elle ne puisse jamais redonner un numéro déjà présent (doublon #TER-NNNN).
 select setval(
   'orders_ref_seq',
   greatest(
-    coalesce((select last_value from pg_sequences where schemaname = 'public' and sequencename = 'orders_ref_seq'),
-             (select start_value - 1 from pg_sequences where schemaname = 'public' and sequencename = 'orders_ref_seq')),
-    (select max((substring(ref from '^#TER-([0-9]+)$'))::bigint) from "Order")
-  ),
-  true
+    (select last_value from orders_ref_seq),
+    coalesce((select max(substring(ref from '[0-9]+$')::bigint) from "Order" where ref ~ '^#TER-[0-9]+$'), 0)
+  )
 );
 
 insert into "OrderLine" (id, "orderId", "productId", "nameAtOrder", qty, "unitPrice", "lineTotal") values

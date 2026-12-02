@@ -6,6 +6,8 @@
  *
  * Code de sortie 1 si un doublon futur est possible ; le correctif SQL est
  * affiché mais JAMAIS exécuté (écriture en base → validation humaine).
+ * Même contrôle que scripts/sql/check-order-ref-sequence.sql (éditeur SQL
+ * Supabase), en version ligne de commande avec code de sortie.
  */
 import { prisma } from "@/lib/db/client";
 import {
