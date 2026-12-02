@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { colors, fonts } from "@/lib/theme/tokens";
 import { Icon, ICONS } from "@/components/ui/Icon";
@@ -23,9 +23,10 @@ const FILTERS: Array<[string, string, OrderStatus | null]> = [
   ["confirmee", "Confirmées", "confirmee"],
   ["preparation", "En préparation", "preparation"],
   ["livree", "Livrées", "livree"],
+  ["all", "Toutes", null],
+  // Statuts de fin de parcours : en bout de ligne, plus discrets.
   ["refusee", "Refusées", "refusee"],
   ["archivees", "Archivées", "archivee"],
-  ["all", "Toutes", null],
 ];
 
 export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialSel?: string }) {
@@ -36,6 +37,9 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
   const [deleting, setDeleting] = useState(false);
   const [creatingCustom, setCreatingCustom] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
+  // Tiroir de détail en largeur mobile (le panneau latéral n'existe qu'en bureau).
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
   const showToast = useBackoffice((s) => s.showToast);
@@ -46,83 +50,97 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
   const selected: Order | undefined =
     orders.find((o) => o.id === selId) ?? list[0] ?? orders[0];
 
+  function openOrder(id: string) {
+    setSelId(id);
+    setDrawerOpen(true);
+  }
+
+  // Tiroir ouvert : focus sur « Fermer », Échap pour fermer — sauf si une
+  // fenêtre (modifier / archiver / supprimer) est ouverte par-dessus.
+  const modalOpen = editing || archiving || deleting;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    drawerCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !modalOpen) setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen, modalOpen]);
+
+  const detail = selected ? (
+    <OrderDetail
+      order={selected}
+      status={selected.status}
+      historyVersion={historyVersion}
+      onValidate={async () => {
+        const result = await confirmOrder(selected.id);
+        if (!result.ok) { showToast(result.error, "error"); return; }
+        showToast("Commande validée — stock déduit", "success");
+        setHistoryVersion((v) => v + 1);
+      }}
+      onRefuse={async () => {
+        const result = await rejectOrder(selected.id);
+        if (!result.ok) { showToast(result.error, "error"); return; }
+        showToast("Commande refusée", "error");
+        setHistoryVersion((v) => v + 1);
+      }}
+      onMarkPreparing={async () => {
+        const result = await markPreparing(selected.id);
+        if (!result.ok) { showToast(result.error, "error"); return; }
+        showToast("Commande en préparation", "success");
+        setHistoryVersion((v) => v + 1);
+      }}
+      onMarkDelivered={async () => {
+        const result = await markDelivered(selected.id);
+        if (!result.ok) { showToast(result.error, "error"); return; }
+        showToast("Commande marquée livrée", "success");
+        setHistoryVersion((v) => v + 1);
+      }}
+      onEdit={() => setEditing(true)}
+      onArchive={() => setArchiving(true)}
+      onRestore={async () => {
+        const result = await restoreOrder(selected.id);
+        if (!result.ok) { showToast(result.error, "error"); return; }
+        showToast("Commande restaurée", "success");
+        setHistoryVersion((v) => v + 1);
+      }}
+      onDelete={() => setDeleting(true)}
+    />
+  ) : null;
+
   const count = (st: OrderStatus | null) =>
     st === null ? orders.filter((o) => o.status !== "archivee").length : orders.filter((o) => o.status === st).length;
 
   return (
     <div className="ft-pad">
-      {/* info banner */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          background: "#EEF0F7",
-          border: "1px solid #d4dbf0",
-          borderRadius: 12,
-          padding: "11px 15px",
-          marginBottom: 16,
-          fontSize: 13,
-          color: colors.primary,
-        }}
-      >
-        <Icon path={ICONS.info} size={18} stroke={colors.primary} strokeWidth={1.8} style={{ flex: "none" }} />
-        <span style={{ flex: 1 }}>
-          Le stock n&apos;est déduit qu&apos;à la <strong>validation</strong> d&apos;une commande.
-        </span>
-      </div>
-
-      {/* filter tabs + bouton commande personnalisée */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", overflowX: "auto", flex: 1 }}>
-          {FILTERS.map((f) => {
-            const on = filter === f[0];
-            const c = count(f[2]);
-            return (
-              <button
-                key={f[0]}
-                onClick={() => {
-                  setFilter(f[0]);
-                  setSelId(null);
-                }}
-                style={{
-                  height: 38,
-                  padding: "0 14px",
-                  borderRadius: 999,
-                  font: `600 13px ${fonts.ui}`,
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  border: `1.5px solid ${on ? colors.primary : colors.borderField}`,
-                  background: on ? colors.primary : "#fff",
-                  color: on ? "#fff" : colors.muted,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 7,
-                }}
-              >
-                {f[1]}
-                <span
-                  style={{
-                    fontSize: 11,
-                    background: on ? "rgba(255,255,255,.22)" : "#F1ECE2",
-                    color: on ? "#fff" : colors.muted,
-                    padding: "1px 7px",
-                    borderRadius: 999,
-                  }}
-                >
-                  {c}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      {/* rappel de règle + action principale */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <p
+          style={{
+            flex: 1,
+            minWidth: 0,
+            margin: 0,
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 7,
+            font: `500 12.5px/1.4 ${fonts.ui}`,
+            color: colors.muted,
+          }}
+        >
+          <Icon path={ICONS.info} size={15} stroke={colors.muted} strokeWidth={1.8} style={{ flex: "none", marginTop: 1 }} />
+          <span>
+            Le stock n&apos;est déduit qu&apos;à la{" "}
+            <strong style={{ color: colors.ink, fontWeight: 600 }}>validation</strong>.
+          </span>
+        </p>
         <button
           type="button"
           onClick={() => setCreatingCustom(true)}
           className="ft-primary-btn"
           style={{
             flex: "none",
-            height: 38,
+            height: 40,
             padding: "0 14px",
             borderRadius: 999,
             border: "none",
@@ -137,8 +155,69 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
           }}
         >
           <Icon path={ICONS.plus} size={15} stroke="#fff" strokeWidth={2.2} />
-          Commande personnalisée
+          <span className="ft-desktop-only">Commande personnalisée</span>
+          <span className="ft-mobile-only">Personnalisée</span>
         </button>
+      </div>
+
+      {/* filtres par statut : une ligne, défilante sur mobile */}
+      <div className="ft-status-tabs" role="group" aria-label="Filtrer les commandes par statut">
+        {FILTERS.map((f) => {
+          const on = filter === f[0];
+          const c = count(f[2]);
+          const secondary = f[0] === "refusee" || f[0] === "archivees";
+          // « À valider » = file d'actions : son compteur ressort tant qu'il reste des commandes.
+          const urgent = f[0] === "toValidate" && c > 0 && !on;
+          return (
+            <button
+              key={f[0]}
+              type="button"
+              aria-pressed={on}
+              data-secondary={secondary || undefined}
+              onClick={() => {
+                setFilter(f[0]);
+                setSelId(null);
+              }}
+              style={{
+                flex: "none",
+                height: 40,
+                padding: c > 0 ? "0 8px 0 14px" : "0 14px",
+                borderRadius: 999,
+                font: `600 13px ${fonts.ui}`,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                border: `1px solid ${on ? colors.primary : colors.borderSoft}`,
+                background: on ? colors.primary : colors.surface,
+                color: on ? "#fff" : secondary ? colors.muted : colors.ink,
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
+              }}
+            >
+              {f[1]}
+              {c > 0 && (
+                <span
+                  aria-label={`${c} commande${c > 1 ? "s" : ""}`}
+                  style={{
+                    minWidth: 22,
+                    height: 22,
+                    padding: "0 7px",
+                    borderRadius: 999,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    font: `600 11.5px ${fonts.ui}`,
+                    background: on ? "rgba(255,255,255,.2)" : urgent ? colors.bgWarning : colors.faintLine,
+                    color: on ? "#fff" : urgent ? colors.fgWarning : colors.muted,
+                  }}
+                >
+                  {c}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="ft-orders-cols">
@@ -178,7 +257,15 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
               return (
                 <div
                   key={o.id}
-                  onClick={() => setSelId(o.id)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openOrder(o.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openOrder(o.id);
+                    }
+                  }}
                   style={{
                     background: "#fff",
                     border: `1.5px solid ${selId === o.id ? colors.primary : "rgba(30,27,24,.08)"}`,
@@ -215,7 +302,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
         </div>
 
         {/* detail (desktop) */}
-        {selected && (
+        {detail && (
           <div
             className="ft-desktop-only"
             style={{
@@ -227,47 +314,52 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
               top: 80,
             }}
           >
-            <OrderDetail
-              order={selected}
-              status={selected.status}
-              historyVersion={historyVersion}
-              onValidate={async () => {
-                const result = await confirmOrder(selected.id);
-                if (!result.ok) { showToast(result.error, "error"); return; }
-                showToast("Commande validée — stock déduit", "success");
-                setHistoryVersion((v) => v + 1);
-              }}
-              onRefuse={async () => {
-                const result = await rejectOrder(selected.id);
-                if (!result.ok) { showToast(result.error, "error"); return; }
-                showToast("Commande refusée", "error");
-                setHistoryVersion((v) => v + 1);
-              }}
-              onMarkPreparing={async () => {
-                const result = await markPreparing(selected.id);
-                if (!result.ok) { showToast(result.error, "error"); return; }
-                showToast("Commande en préparation", "success");
-                setHistoryVersion((v) => v + 1);
-              }}
-              onMarkDelivered={async () => {
-                const result = await markDelivered(selected.id);
-                if (!result.ok) { showToast(result.error, "error"); return; }
-                showToast("Commande marquée livrée", "success");
-                setHistoryVersion((v) => v + 1);
-              }}
-              onEdit={() => setEditing(true)}
-              onArchive={() => setArchiving(true)}
-              onRestore={async () => {
-                const result = await restoreOrder(selected.id);
-                if (!result.ok) { showToast(result.error, "error"); return; }
-                showToast("Commande restaurée", "success");
-                setHistoryVersion((v) => v + 1);
-              }}
-              onDelete={() => setDeleting(true)}
-            />
+            {detail}
           </div>
         )}
       </div>
+
+      {/* detail (mobile) : tiroir latéral droit, ouvert au tap sur une commande */}
+      {detail && drawerOpen && (
+        <div className="ft-mobile-only">
+          <div
+            onClick={() => setDrawerOpen(false)}
+            style={{ position: "fixed", inset: 0, background: "rgba(30,27,24,.4)", zIndex: 50 }}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Détail de la commande ${selected?.id ?? ""}`}
+            className="ft-drawer"
+            style={{
+              position: "fixed",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 51,
+              maxWidth: "100vw",
+              background: "#fff",
+              boxShadow: "-8px 0 32px rgba(60,40,20,.18)",
+              display: "flex",
+              flexDirection: "column",
+              animation: "ft-drawer-in .2s ease",
+            }}
+          >
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${colors.borderSoft}`, display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ flex: 1, font: `600 14px ${fonts.ui}`, color: colors.muted }}>Détail de la commande</div>
+              <button
+                ref={drawerCloseRef}
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Fermer le détail"
+                style={{ border: "none", background: "#F1ECE2", width: 34, height: 34, borderRadius: 999, fontSize: 18, cursor: "pointer", color: colors.muted }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ flex: 1, overflowY: "auto" }}>{detail}</div>
+          </div>
+        </div>
+      )}
 
       {editing && selected && (
         <EditOrderModal
@@ -285,6 +377,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
           onClose={() => setArchiving(false)}
           onArchived={() => {
             setArchiving(false);
+            setDrawerOpen(false);
             router.refresh();
           }}
         />
@@ -295,6 +388,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
           onClose={() => setDeleting(false)}
           onDeleted={() => {
             setDeleting(false);
+            setDrawerOpen(false);
             router.refresh();
           }}
         />
@@ -521,14 +615,38 @@ function OrderDetail({
         <div style={kycLabel}>{o.isCustom ? "Récapitulatif" : "Panier"}</div>
         <div style={{ border: `1px solid ${colors.borderSoft}`, borderRadius: 12, overflow: "hidden", marginBottom: 14 }}>
           {o.lines.map((li, i) => (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 13px", borderBottom: `1px solid ${colors.faintLine}` }}>
-              <div>
+            <div key={i} style={{ display: "flex", gap: 11, alignItems: "center", padding: "10px 13px", borderBottom: `1px solid ${colors.faintLine}` }}>
+              {li.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={li.image}
+                  alt={li.variantName ? `${li.name} — ${li.variantName}` : li.name}
+                  style={{ width: 44, height: 44, borderRadius: 9, flex: "none", objectFit: "cover", background: colors.rowAlt }}
+                />
+              ) : (
+                <div
+                  aria-hidden
+                  style={{ width: 44, height: 44, borderRadius: 9, flex: "none", background: li.colorHex ?? colors.rowAlt, border: `1px solid ${colors.borderSoft}` }}
+                />
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{li.name}</div>
+                {li.variantName && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, marginTop: 2 }}>
+                    {li.colorHex && (
+                      <span
+                        aria-hidden
+                        style={{ width: 11, height: 11, borderRadius: "50%", flex: "none", background: li.colorHex, border: `1px solid ${colors.borderSoft}` }}
+                      />
+                    )}
+                    <span>Couleur : <strong>{li.variantName}</strong></span>
+                  </div>
+                )}
                 <div style={{ fontSize: 11.5, color: colors.muted }}>
                   {li.qty} × {li.price}
                 </div>
               </div>
-              <span style={{ fontWeight: 600, fontSize: 13 }}>{li.total}</span>
+              <span style={{ fontWeight: 600, fontSize: 13, flex: "none" }}>{li.total}</span>
             </div>
           ))}
           <div style={{ padding: "12px 13px", background: colors.rowAlt }}>

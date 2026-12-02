@@ -89,6 +89,10 @@ export interface OrderLine {
   productId: string;
   /** Teinte choisie (nom figé à la commande), absente pour les produits sans variantes. */
   variantName?: string | null;
+  /** Teinte choisie (hex figé à la commande) — pastille du récapitulatif. */
+  colorHex?: string | null;
+  /** Photo de la teinte choisie, sinon du produit — vignette du récapitulatif. */
+  image?: string | null;
 }
 
 export type OrderChannel = "Web" | "WhatsApp" | "Boutique";

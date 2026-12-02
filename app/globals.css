@@ -134,6 +134,13 @@ textarea {
     transform: translateY(0);
   }
 }
+@keyframes ft-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-drawer { animation: none !important; }
+}
 @keyframes ft-fade {
   from {
     opacity: 0;
@@ -192,6 +199,50 @@ textarea {
 }
 .ft-chip-scroll > * {
   scroll-snap-align: start;
+}
+
+/* Filtres par statut (écran Commandes) : une ligne, défilante au doigt sur mobile. */
+.ft-status-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ft-status-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ft-status-tabs > button:focus-visible {
+  outline: 2px solid var(--color-primary, #26326b);
+  outline-offset: 2px;
+}
+.ft-status-tabs > button:not([aria-pressed="true"]):hover {
+  border-color: #dad3c7 !important;
+  background: #fdfcfa !important;
+}
+/* Séparateur fin avant les statuts de fin de parcours. */
+.ft-status-tabs > button:not([data-secondary]) + button[data-secondary] {
+  position: relative;
+  margin-left: 13px;
+}
+.ft-status-tabs > button:not([data-secondary]) + button[data-secondary]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: #eae4d9;
+}
+@media (max-width: 859.98px) {
+  .ft-status-tabs {
+    margin-inline: -14px;
+    padding: 2px 14px;
+    scroll-padding-inline: 14px;
+    /* Fondu à droite : indique qu'on peut faire défiler. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
 }
 
 /* Barre d'achat fixe de la fiche produit (mobile), posée sur la barre d'onglets. */
