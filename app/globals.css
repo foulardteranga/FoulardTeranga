@@ -344,7 +344,10 @@ textarea {
   .ft-cust-cols,
   .ft-theme-cols,
   .ft-fin-split {
-    grid-template-columns: 1fr;
+    /* minmax(0, …) et non 1fr : une colonne 1fr ne descend jamais sous la largeur
+       de son contenu, donc un texte non coupé (adresse longue) l'élargissait
+       au-delà de l'écran et la troncature « … » ne s'appliquait pas. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .ft-grid-4 {
     grid-template-columns: 1fr 1fr;

@@ -280,7 +280,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: 12.5, color: colors.muted }}>
-                      {o.isCustom ? "Commande personnalisée" : `${o.items} articles`} · {o.channel} · {o.ago}
+                      {o.isCustom ? "Commande personnalisée" : `${o.items} article${o.items > 1 ? "s" : ""}`} · {o.channel} · {o.ago}
                     </span>
                     <span style={{ fontWeight: 700, fontSize: 15, color: colors.primary }}>{o.total}</span>
                   </div>
