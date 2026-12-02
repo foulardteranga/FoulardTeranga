@@ -23,6 +23,8 @@ import { getOrderStatusHistory, type OrderStatusEventView } from "@/lib/data/ord
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory/lowStockThreshold";
 import { orderArchiveSchema, orderDeleteSchema } from "@/lib/validators/orderArchive";
 import { recordOrderAuditLog } from "./audit";
+import { OrderRefExhaustedError, withOrderRefRetry } from "./orderRefRetry";
+import { logOrderError, warnOrderRefRetry } from "./logOrderError";
 import type { OrderStatus } from "@/lib/generated/prisma/enums";
 
 /** Statuts pour lesquels confirmOrder a déjà déduit le stock (miroir de la condition dans confirmOrder). */
@@ -41,9 +43,11 @@ export async function submitWebOrder(
   // bloquante, elle dégrade simplement vers "aucune remise demandée".
   const parsedDiscounts = discountRequestSchema.safeParse(discounts ?? {});
   const safeDiscounts = parsedDiscounts.success ? parsedDiscounts.data : { pointsRequested: 0 };
+  let tenantId: string | undefined;
 
   try {
     const tenant = await getCurrentTenant();
+    tenantId = tenant.id;
 
     // Contrôle séparé de requireWritableSession() (Tâche 17) : submitWebOrder
     // est le checkout public, appelé par une visiteuse anonyme sans session —
@@ -53,7 +57,7 @@ export async function submitWebOrder(
       return { ok: false, error: "Cette boutique n'accepte plus de commandes pour le moment." };
     }
 
-    const order = await prisma.$transaction(async (tx) => {
+    const order = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { tenantId: tenant.id, id: { in: cartLines.map((l) => l.productId) } },
         include: { variants: true },
@@ -112,7 +116,7 @@ export async function submitWebOrder(
         data: { tenantId: tenant.id, orderId: created.id, status: "nouvelle" },
       });
       return created;
-    }, { maxWait: 10000, timeout: 10000 });
+    }, { maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("submitWebOrder", tenant.id, attempt) });
 
     await createNotification({
       tenantId: tenant.id,
@@ -126,8 +130,24 @@ export async function submitWebOrder(
     revalidatePath("/admin/tableau-de-bord");
     return { ok: true, ref: order.ref, id: order.id };
   } catch (err) {
+    if (err instanceof OrderRefExhaustedError) {
+      logOrderError("submitWebOrder", err, { tenantId, attempts: err.attempts });
+      // La demande n'est pas enregistrée : on prévient la gérante pour qu'elle
+      // puisse recontacter la cliente, au lieu d'un échec invisible côté back-office.
+      if (tenantId) {
+        await createNotification({
+          tenantId,
+          type: "nouvelle_commande",
+          title: "Commande non enregistrée",
+          body: `${parsedKyc.data.name} · ${parsedKyc.data.phone} — numéro de commande indisponible, la cliente a été invitée à réessayer.`,
+          href: "/admin/commandes",
+        }).catch((notifyErr: unknown) => logOrderError("submitWebOrder", notifyErr, { tenantId, step: "notify" }));
+      }
+      return { ok: false, error: err.message };
+    }
     const message = err instanceof Error ? err.message : "";
     const known = message.startsWith("Produit introuvable") || message === "Quantité invalide." || message === "Le panier est vide.";
+    if (!known) logOrderError("submitWebOrder", err, { tenantId });
     return { ok: false, error: known ? message : "Une erreur est survenue, réessayez." };
   }
 }
@@ -151,7 +171,7 @@ export async function createCustomOrder(
     const tenant = await getCurrentTenant();
     const d = parsed.data;
 
-    const order = await prisma.$transaction(async (tx) => {
+    const order = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
           tenantId: tenant.id,
@@ -174,7 +194,7 @@ export async function createCustomOrder(
         data: { tenantId: tenant.id, orderId: created.id, authorId: session.userId, status: "nouvelle" },
       });
       return created;
-    }, { maxWait: 10000, timeout: 10000 });
+    }, { maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("createCustomOrder", tenant.id, attempt) });
 
     await createNotification({
       tenantId: tenant.id,
@@ -187,7 +207,9 @@ export async function createCustomOrder(
     revalidatePath("/admin/commandes");
     revalidatePath("/admin/tableau-de-bord");
     return { ok: true, ref: order.ref };
-  } catch {
+  } catch (err) {
+    logOrderError("createCustomOrder", err);
+    if (err instanceof OrderRefExhaustedError) return { ok: false, error: err.message };
     return { ok: false, error: "Une erreur est survenue, réessayez." };
   }
 }

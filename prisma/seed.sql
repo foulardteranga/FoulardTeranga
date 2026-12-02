@@ -32,6 +32,16 @@ insert into "Order" (id, "tenantId", ref, "customerId", "clientName", place, pho
   ('TER-0487', 'foulard-teranga', '#TER-0487', 'c6', 'Grace Kouassi', 'Riviera, Abidjan', '+225 01 19 82 73 64', 'Web', 'livree', false, 42000),
   ('TER-0486', 'foulard-teranga', '#TER-0486', 'c4', 'Fatou Bamba', 'Marcory, Abidjan', '+225 07 45 09 87 11', 'Web', 'refusee', false, 7000);
 
+-- Les numéros ci-dessus sont écrits en dur : on réaligne la séquence pour
+-- qu'elle ne puisse jamais redonner un numéro déjà présent (doublon #TER-NNNN).
+select setval(
+  'orders_ref_seq',
+  greatest(
+    (select last_value from orders_ref_seq),
+    coalesce((select max(substring(ref from '[0-9]+$')::bigint) from "Order" where ref ~ '^#TER-[0-9]+$'), 0)
+  )
+);
+
 insert into "OrderLine" (id, "orderId", "productId", "nameAtOrder", qty, "unitPrice", "lineTotal") values
   ('TER-0492-1', 'TER-0492', 'p2', 'Foulard soie Kente', 1, 22000, 22000),
   ('TER-0492-2', 'TER-0492', 'p3', 'Turban Bazin Or', 1, 18000, 18000),

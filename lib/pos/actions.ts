@@ -15,6 +15,8 @@ import { toCustomer } from "@/lib/data/customers.server";
 import { initials } from "@/lib/format";
 import { validatePromo, applyDiscounts } from "@/lib/discounts/engine";
 import { findPromoByCode } from "@/lib/data/promos.server";
+import { OrderRefExhaustedError, withOrderRefRetry } from "@/lib/orders/orderRefRetry";
+import { logOrderError, warnOrderRefRetry } from "@/lib/orders/logOrderError";
 
 import { type PosPaymentMethod } from "@/lib/payments/labels";
 import type { Customer } from "@/lib/data/types";
@@ -57,7 +59,7 @@ export async function encaisserVente(
   try {
     const tenant = await getCurrentTenant();
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { tenantId: tenant.id, id: { in: parsed.data.lines.map((l) => l.productId) } },
         include: { variants: true },
@@ -236,7 +238,7 @@ export async function encaisserVente(
         effectiveChange,
         splitPaymentsData,
       };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("encaisserVente", tenant.id, attempt) });
 
     revalidatePath("/admin/commandes");
     revalidatePath("/admin/tableau-de-bord");
@@ -282,6 +284,11 @@ export async function encaisserVente(
       message.startsWith("Code promo : ") ||
       message.startsWith("Le total des paiements fractionnés") ||
       message.startsWith("Le paiement mixte");
+    if (err instanceof OrderRefExhaustedError) {
+      logOrderError("encaisserVente", err, { attempts: err.attempts });
+      return { ok: false, error: err.message };
+    }
+    if (!known) logOrderError("encaisserVente", err);
     return { ok: false, error: known ? message : "Une erreur est survenue, réessayez." };
   }
 }
