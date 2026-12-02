@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { colors, fonts } from "@/lib/theme/tokens";
+import { fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { cartCount } from "@/lib/store/cartLogic";
@@ -30,7 +31,7 @@ export function BottomTab() {
     >
       {TABS.map((tab) => {
         const active = pathname === tab.href;
-        const color = active ? colors.primary : "#8a8177";
+        const color = active ? storeColors.primaryText : "#8a8177";
         return (
           <Link
             key={tab.id}
@@ -43,7 +44,7 @@ export function BottomTab() {
                 <span
                   style={{
                     position: "absolute", top: -5, right: -7,
-                    font: `700 9px ${fonts.ui}`, background: colors.accent, color: "#fff",
+                    font: `700 9px ${fonts.ui}`, background: storeColors.accent, color: storeColors.onAccent,
                     minWidth: 15, height: 15, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px",
                   }}
                 >

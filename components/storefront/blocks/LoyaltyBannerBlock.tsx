@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import type { LoyaltySettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
 
@@ -10,7 +11,7 @@ export function LoyaltyBannerBlock({ settings }: { settings: LoyaltySettings }) 
         <div style={{ maxWidth: 1200, margin: "0 auto" }}>
           <div
             className="ft-store-promo"
-            style={{ background: "#26326B", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, flexWrap: "wrap", color: "#fff" }}
+            style={{ background: storeColors.primary, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, flexWrap: "wrap", color: storeColors.onPrimary }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 18, minWidth: 260 }}>
               <div style={{ width: 52, height: 52, flex: "none", borderRadius: 999, background: "#1E1B18", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -27,7 +28,7 @@ export function LoyaltyBannerBlock({ settings }: { settings: LoyaltySettings }) 
             </div>
             <Link
               href={settings.ctaLink}
-              style={{ height: 46, padding: "0 24px", borderRadius: 10, background: "#D07A34", color: "#fff", font: `700 15px ${fonts.ui}`, whiteSpace: "nowrap", display: "flex", alignItems: "center" }}
+              style={{ height: 46, padding: "0 24px", borderRadius: 10, background: storeColors.accent, color: storeColors.onAccent, font: `700 15px ${fonts.ui}`, whiteSpace: "nowrap", display: "flex", alignItems: "center" }}
             >
               {settings.ctaLabel}
             </Link>

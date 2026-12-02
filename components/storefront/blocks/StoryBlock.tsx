@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import type { StorySettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
 
@@ -25,7 +26,7 @@ export function StoryBlock({ settings, anchored = true }: { settings: StorySetti
             <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
               {stats.map((s, i) => (
                 <div key={i}>
-                  <div style={{ fontFamily: fonts.display, fontWeight: 600, fontSize: 30, color: colors.primary }}>{s.value}</div>
+                  <div style={{ fontFamily: fonts.display, fontWeight: 600, fontSize: 30, color: storeColors.primaryText }}>{s.value}</div>
                   <div style={{ fontSize: 13, color: colors.muted }}>{s.label}</div>
                 </div>
               ))}

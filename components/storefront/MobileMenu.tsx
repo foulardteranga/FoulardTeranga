@@ -2,21 +2,19 @@
 
 import Link from "next/link";
 import { colors, fonts } from "@/lib/theme/tokens";
+import { ShopWordmark } from "@/components/storefront/ShopWordmark";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { whatsappLink } from "@/lib/format";
 
 const LINKS = [
   { label: "Boutique", href: "/catalogue" },
-  { label: "Nouveautés", href: "/catalogue?cat=Nouveautés" },
-  { label: "Foulards", href: "/catalogue?cat=Foulards" },
-  { label: "Turbans", href: "/catalogue?cat=Turbans" },
-  { label: "Accessoires", href: "/catalogue?cat=Accessoires" },
+  { label: "Nouveautés", href: "/catalogue?isNew=1" },
   { label: "Notre histoire", href: "/#ft-story" },
   { label: "Mon compte", href: "/compte" },
 ];
 
-export function MobileMenu({ whatsappPhone }: { whatsappPhone?: string | null }) {
+export function MobileMenu({ whatsappPhone, shopName }: { whatsappPhone?: string | null; shopName: string }) {
   const menuOpen = useStorefront((s) => s.menuOpen);
   const closeMenu = useStorefront((s) => s.closeMenu);
 
@@ -34,7 +32,7 @@ export function MobileMenu({ whatsappPhone }: { whatsappPhone?: string | null })
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <span style={{ fontFamily: fonts.display, fontWeight: 600, fontSize: 20 }}>
-            Foulard <span style={{ color: colors.accent }}>Teranga</span>
+            <ShopWordmark name={shopName} />
           </span>
           <button
             onClick={closeMenu}

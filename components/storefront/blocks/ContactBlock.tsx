@@ -1,10 +1,18 @@
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { whatsappLink } from "@/lib/format";
-import type { ContactSettings } from "@/lib/storefront/blockSettings";
+import { extractMapEmbedUrl, type ContactSettings } from "@/lib/storefront/blockSettings";
 import { BlockFrame } from "./BlockFrame";
 
 export function ContactBlock({ settings, whatsappPhone, anchored = true }: { settings: ContactSettings; whatsappPhone?: string | null; anchored?: boolean }) {
+  const mapQuery = encodeURIComponent(settings.address);
+  // Carte précise (position exacte) si la gérante a collé le code d'intégration Google Maps ;
+  // sinon repli sur une recherche par adresse (moins précis, mais fonctionne sans configuration).
+  const preciseEmbed = extractMapEmbedUrl(settings.mapEmbedUrl ?? "");
+  const embedSrc = preciseEmbed || `https://www.google.com/maps?q=${mapQuery}&z=15&output=embed`;
+  const mapLink = settings.mapUrl?.trim() || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+
   return (
     <BlockFrame id="contact">
       <section id={anchored ? "ft-contact" : undefined} className="ft-store-section">
@@ -27,11 +35,30 @@ export function ContactBlock({ settings, whatsappPhone, anchored = true }: { set
               )}
             </div>
           </div>
-          <div
-            style={{ position: "relative", borderRadius: 16, overflow: "hidden", minHeight: 220, background: "repeating-linear-gradient(45deg,#dfe1e8,#dfe1e8 11px,#e9eaef 11px,#e9eaef 22px)", display: "flex", alignItems: "center", justifyContent: "center" }}
+          <a
+            href={mapLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Ouvrir « ${settings.locationTitle} » dans Maps`}
+            style={{ position: "relative", borderRadius: 16, overflow: "hidden", minHeight: 220, display: "block" }}
           >
-            <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 11, color: "#8a8d99" }}>carte · localisation</span>
-          </div>
+            <iframe
+              src={embedSrc}
+              title={`Carte — ${settings.locationTitle}`}
+              loading="lazy"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, pointerEvents: "none" }}
+            />
+            <span
+              style={{
+                position: "absolute", bottom: 12, right: 12, display: "inline-flex", alignItems: "center", gap: 6,
+                padding: "8px 14px", borderRadius: 999, background: "#fff", boxShadow: "0 2px 8px rgba(30,27,24,.18)",
+                font: `600 13px ${fonts.ui}`, color: storeColors.primaryText,
+              }}
+            >
+              <Icon path={ICONS.mapPin} size={16} stroke={storeColors.primaryText} strokeWidth={2} />
+              Ouvrir dans Maps
+            </span>
+          </a>
         </div>
       </section>
     </BlockFrame>
@@ -41,7 +68,7 @@ export function ContactBlock({ settings, whatsappPhone, anchored = true }: { set
 function ContactRow({ icon, title, body }: { icon: string; title: string; body: string }) {
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <Icon path={icon} size={20} stroke={colors.primary} strokeWidth={1.75} style={{ flex: "none", marginTop: 2 }} />
+      <Icon path={icon} size={20} stroke={storeColors.primaryText} strokeWidth={1.75} style={{ flex: "none", marginTop: 2 }} />
       <div>
         <div style={{ font: `600 15px ${fonts.ui}` }}>{title}</div>
         <div style={{ fontSize: 14, color: colors.muted }}>{body}</div>

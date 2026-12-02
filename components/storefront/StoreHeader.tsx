@@ -2,23 +2,20 @@
 
 import Link from "next/link";
 import { colors, fonts } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { cartCount } from "@/lib/store/cartLogic";
+import { ShopWordmark } from "@/components/storefront/ShopWordmark";
 
 const NAV_LINKS = [
   { label: "Boutique", href: "/catalogue" },
-  { label: "Nouveautés", href: "/catalogue?cat=Nouveautés" },
-  { label: "Foulards", href: "/catalogue?cat=Foulards" },
-  { label: "Turbans", href: "/catalogue?cat=Turbans" },
-  { label: "Accessoires", href: "/catalogue?cat=Accessoires" },
+  { label: "Nouveautés", href: "/catalogue?isNew=1" },
   { label: "Notre histoire", href: "/#ft-story" },
 ];
 
-export function StoreHeader() {
+export function StoreHeader({ shopName }: { shopName: string }) {
   const cart = useStorefront((s) => s.cart);
-  const offline = useStorefront((s) => s.offline);
-  const toggleOffline = useStorefront((s) => s.toggleOffline);
   const openMenu = useStorefront((s) => s.openMenu);
   const count = cartCount(cart);
 
@@ -45,7 +42,7 @@ export function StoreHeader() {
         </button>
 
         <Link href="/" className="ft-store-logo" style={{ fontFamily: fonts.display, fontWeight: 600, letterSpacing: "-.01em", lineHeight: 1, color: colors.ink }}>
-          Foulard <span style={{ color: colors.accent }}>Teranga</span>
+          <ShopWordmark name={shopName} />
         </Link>
 
         <nav className="ft-desktop-only" style={{ display: "flex", gap: 26, marginLeft: 32, font: `500 15px ${fonts.ui}` }}>
@@ -57,27 +54,19 @@ export function StoreHeader() {
         </nav>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
-          <Link href="/catalogue" title="Rechercher" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/catalogue?q=" title="Rechercher" aria-label="Rechercher" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.search} size={22} stroke={colors.ink} strokeWidth={1.75} />
           </Link>
-          <button
-            onClick={toggleOffline}
-            title="Simuler hors-ligne"
-            aria-label="Basculer le mode hors-ligne (démo)"
-            style={{ width: 44, height: 44, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-          >
-            <span style={{ width: 9, height: 9, borderRadius: 999, background: offline ? colors.warning : colors.success }} />
-          </button>
-          <Link href="/compte" title="Mon compte" className="ft-desktop-only" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/compte" title="Mon compte" aria-label="Mon compte" className="ft-desktop-only" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.user} size={22} stroke={colors.ink} strokeWidth={1.75} />
           </Link>
-          <Link href="/panier" title="Panier" style={{ position: "relative", width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Link href="/panier" title="Panier" aria-label={count > 0 ? `Panier, ${count} article${count > 1 ? "s" : ""}` : "Panier"} style={{ position: "relative", width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon path={ICONS.cart} size={22} stroke={colors.ink} strokeWidth={1.75} />
             {count > 0 && (
               <span
                 style={{
                   position: "absolute", top: 4, right: 2,
-                  font: `700 10px ${fonts.ui}`, background: colors.accent, color: "#fff",
+                  font: `700 10px ${fonts.ui}`, background: storeColors.accent, color: storeColors.onAccent,
                   minWidth: 17, height: 17, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px",
                 }}
               >
