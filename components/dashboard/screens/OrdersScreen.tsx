@@ -17,20 +17,11 @@ import { CustomOrderModal } from "@/components/orders/CustomOrderModal";
 import { PAYMENT_LABELS } from "@/lib/payments/labels";
 import type { OrderStatusEventView } from "@/lib/data/orders.server";
 import type { Order, OrderStatus } from "@/lib/data/types";
+import { ORDER_FILTERS, filterOrders, initialFilterKey, pickSelectedOrder } from "@/lib/data/orderSelection";
 
-const FILTERS: Array<[string, string, OrderStatus | null]> = [
-  ["toValidate", "À valider", "nouvelle"],
-  ["confirmee", "Confirmées", "confirmee"],
-  ["preparation", "En préparation", "preparation"],
-  ["livree", "Livrées", "livree"],
-  ["all", "Toutes", null],
-  // Statuts de fin de parcours : en bout de ligne, plus discrets.
-  ["refusee", "Refusées", "refusee"],
-  ["archivees", "Archivées", "archivee"],
-];
 
 export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialSel?: string }) {
-  const [filter, setFilter] = useState<string>("toValidate");
+  const [filter, setFilter] = useState<string>(() => initialFilterKey(orders, initialSel));
   const [selId, setSelId] = useState<string | null>(initialSel ?? null);
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -44,11 +35,9 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
 
   const showToast = useBackoffice((s) => s.showToast);
 
-  const cur = FILTERS.find((f) => f[0] === filter)!;
-  const list = orders.filter((o) => (filter === "all" ? o.status !== "archivee" : o.status === cur[2]));
-
-  const selected: Order | undefined =
-    orders.find((o) => o.id === selId) ?? list[0] ?? orders[0];
+  const list = filterOrders(orders, filter);
+  // Jamais une commande hors du filtre actif (filtre vide → pas de panneau de détail).
+  const selected: Order | undefined = pickSelectedOrder(list, selId);
 
   function openOrder(id: string) {
     setSelId(id);
@@ -162,7 +151,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
 
       {/* filtres par statut : une ligne, défilante sur mobile */}
       <div className="ft-status-tabs" role="group" aria-label="Filtrer les commandes par statut">
-        {FILTERS.map((f) => {
+        {ORDER_FILTERS.map((f) => {
           const on = filter === f[0];
           const c = count(f[2]);
           const secondary = f[0] === "refusee" || f[0] === "archivees";
@@ -268,7 +257,7 @@ export function OrdersScreen({ orders, initialSel }: { orders: Order[]; initialS
                   }}
                   style={{
                     background: "#fff",
-                    border: `1.5px solid ${selId === o.id ? colors.primary : "rgba(30,27,24,.08)"}`,
+                    border: `1.5px solid ${selected?.id === o.id ? colors.primary : "rgba(30,27,24,.08)"}`,
                     borderRadius: 14,
                     padding: "14px 16px",
                     cursor: "pointer",
