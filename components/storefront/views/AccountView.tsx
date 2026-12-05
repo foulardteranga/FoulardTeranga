@@ -1,4 +1,5 @@
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { initials } from "@/lib/format";
 import type { Customer, CustomerOrderHistoryEntry } from "@/lib/data/types";
 
@@ -20,7 +21,7 @@ export function AccountView({
   return (
     <div className="ft-store-page" style={{ maxWidth: 920, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 22 }}>
-        <span style={{ width: 60, height: 60, flex: "none", borderRadius: 999, background: colors.primary, display: "flex", alignItems: "center", justifyContent: "center", font: `600 22px ${fonts.ui}`, color: "#fff" }}>
+        <span style={{ width: 60, height: 60, flex: "none", borderRadius: 999, background: storeColors.primary, display: "flex", alignItems: "center", justifyContent: "center", font: `600 22px ${fonts.ui}`, color: storeColors.onPrimary }}>
           {initials(account.name)}
         </span>
         <div>
@@ -76,7 +77,7 @@ export function AccountView({
                   <div style={{ font: `600 14px ${fonts.ui}` }}>{o.ref}</div>
                   <div style={{ fontSize: 12.5, color: colors.muted }}>{o.date}</div>
                 </div>
-                <div style={{ font: `700 15px ${fonts.ui}`, color: colors.primary }}>{o.total}</div>
+                <div style={{ font: `700 15px ${fonts.ui}`, color: storeColors.primaryText }}>{o.total}</div>
               </div>
             ))}
           </div>

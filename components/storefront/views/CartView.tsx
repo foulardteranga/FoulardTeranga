@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { stripe } from "@/lib/theme/storefront";
@@ -41,7 +42,7 @@ export function CartView() {
           <p style={{ fontSize: 14, color: colors.muted, margin: "0 0 22px", maxWidth: 320 }}>
             Découvrez nos nouveautés et ajoutez vos coups de cœur.
           </p>
-          <Link href="/catalogue" style={{ height: 48, padding: "0 26px", borderRadius: 10, background: colors.primary, color: "#fff", font: `600 15px ${fonts.ui}`, display: "inline-flex", alignItems: "center" }}>
+          <Link href="/catalogue" style={{ height: 48, padding: "0 26px", borderRadius: 10, background: storeColors.primary, color: storeColors.onPrimary, font: `600 15px ${fonts.ui}`, display: "inline-flex", alignItems: "center" }}>
             Voir la boutique
           </Link>
         </div>
@@ -83,7 +84,7 @@ export function CartView() {
                     <QtyStepper qty={line.qty} size="md" onChange={(qty) => incLine(line.key, qty - line.qty)} />
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div style={{ font: `700 16px ${fonts.ui}`, color: colors.primary }}>{fmt(line.price * line.qty)}</div>
+                    <div style={{ font: `700 16px ${fonts.ui}`, color: storeColors.primaryText }}>{fmt(line.price * line.qty)}</div>
                     <div style={{ fontSize: 11, color: "#9a8f7d" }}>FCFA</div>
                     <button onClick={() => rmLine(line.key)} style={{ border: "none", background: "none", color: colors.danger, font: `500 12px ${fonts.ui}`, cursor: "pointer", marginTop: 8 }}>
                       Retirer
@@ -106,12 +107,12 @@ export function CartView() {
               <div style={{ height: 1, background: "#EAE4D9", marginBottom: 16 }} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 20 }}>
                 <span style={{ font: `600 15px ${fonts.ui}` }}>Total estimé</span>
-                <span style={{ font: `700 22px ${fonts.ui}`, color: colors.primary }}>{money(subtotal)}</span>
+                <span style={{ font: `700 22px ${fonts.ui}`, color: storeColors.primaryText }}>{money(subtotal)}</span>
               </div>
-              <button onClick={goCheckout} style={{ width: "100%", height: 50, border: "none", borderRadius: 10, background: colors.accent, color: "#fff", font: `700 15px ${fonts.ui}`, cursor: "pointer" }}>
+              <button onClick={goCheckout} style={{ width: "100%", height: 50, border: "none", borderRadius: 10, background: storeColors.accent, color: storeColors.onAccent, font: `700 15px ${fonts.ui}`, cursor: "pointer" }}>
                 Valider le panier
               </button>
-              <Link href="/catalogue" style={{ width: "100%", height: 46, marginTop: 10, border: `1.5px solid ${colors.primary}`, borderRadius: 10, background: "#fff", color: colors.primary, font: `600 14px ${fonts.ui}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Link href="/catalogue" style={{ width: "100%", height: 46, marginTop: 10, border: `1.5px solid ${storeColors.primary}`, borderRadius: 10, background: "#fff", color: storeColors.primaryText, font: `600 14px ${fonts.ui}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 Continuer mes achats
               </Link>
               <p style={{ fontSize: 12.5, color: colors.muted, margin: "14px 0 0", lineHeight: 1.5, textAlign: "center" }}>

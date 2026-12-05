@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { Breadcrumb } from "@/components/storefront/Breadcrumb";
 import { LoyaltyBadge } from "@/components/storefront/LoyaltyBadge";
@@ -57,7 +58,7 @@ export function CheckoutView() {
     return (
       <div className="ft-store-page" style={{ maxWidth: 860, margin: "0 auto", textAlign: "center" }}>
         <p style={{ color: colors.muted, marginBottom: 12 }}>Votre panier est vide.</p>
-        <Link href="/catalogue" style={{ color: colors.primary, fontWeight: 600 }}>Découvrir la boutique →</Link>
+        <Link href="/catalogue" style={{ color: storeColors.primaryText, fontWeight: 600 }}>Découvrir la boutique →</Link>
       </div>
     );
   }
@@ -106,9 +107,9 @@ export function CheckoutView() {
 
       <div className="ft-store-checkout-layout" style={{ display: "grid", gap: 20, alignItems: "start" }}>
         <div style={{ background: "#fff", border: "1px solid rgba(30,27,24,.08)", borderRadius: 16, padding: "26px 28px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: colors.bgInfo, borderRadius: 12, padding: "14px 16px", marginBottom: 24 }}>
-            <Icon path={ICONS.info} size={20} stroke={colors.primary} strokeWidth={1.75} style={{ flex: "none" }} />
-            <span style={{ fontSize: 13.5, color: colors.primary, fontWeight: 500, lineHeight: 1.45 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: storeColors.primarySoft, borderRadius: 12, padding: "14px 16px", marginBottom: 24 }}>
+            <Icon path={ICONS.info} size={20} stroke={storeColors.primaryText} strokeWidth={1.75} style={{ flex: "none" }} />
+            <span style={{ fontSize: 13.5, color: storeColors.primaryText, fontWeight: 500, lineHeight: 1.45 }}>
               La gérante vous contactera pour confirmer votre commande, le mode de livraison et le paiement.
             </span>
           </div>
@@ -169,7 +170,7 @@ export function CheckoutView() {
           <button
             onClick={handleSubmit}
             disabled={sending}
-            style={{ width: "100%", height: 52, border: "none", borderRadius: 10, background: colors.accent, color: "#fff", font: `700 16px ${fonts.ui}`, cursor: sending ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+            style={{ width: "100%", height: 52, border: "none", borderRadius: 10, background: storeColors.accent, color: storeColors.onAccent, font: `700 16px ${fonts.ui}`, cursor: sending ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
           >
             {sending && <span style={{ width: 16, height: 16, border: "2px solid rgba(255,255,255,.4)", borderTopColor: "#fff", borderRadius: 999, display: "inline-block", animation: "ft-spin .7s linear infinite" }} />}
             {sending ? "Envoi…" : "Envoyer ma demande"}
@@ -207,7 +208,7 @@ export function CheckoutView() {
                     </span>
                   </div>
                 </div>
-                <div style={{ font: `700 13.5px ${fonts.ui}`, color: colors.primary }}>{fmt(line.price * line.qty)}</div>
+                <div style={{ font: `700 13.5px ${fonts.ui}`, color: storeColors.primaryText }}>{fmt(line.price * line.qty)}</div>
               </div>
             ))}
           </div>
@@ -244,7 +245,7 @@ export function CheckoutView() {
           <div style={{ height: 1, background: "#EAE4D9", marginBottom: 14 }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span style={{ font: `600 14px ${fonts.ui}` }}>Total estimé</span>
-            <span style={{ font: `700 20px ${fonts.ui}`, color: colors.primary }}>{money(preview ? preview.total : subtotal)}</span>
+            <span style={{ font: `700 20px ${fonts.ui}`, color: storeColors.primaryText }}>{money(preview ? preview.total : subtotal)}</span>
           </div>
           <LoyaltyBadge points={Math.floor((preview ? preview.total : subtotal) / 1000)} />
         </div>

@@ -1,7 +1,13 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { requireActiveStorefrontTenant } from "@/lib/tenant";
 import { getCatalog } from "@/lib/data/catalog.server";
 import { CatalogView } from "@/components/storefront/views/CatalogView";
+
+export const metadata: Metadata = {
+  title: "Boutique",
+  openGraph: { title: "Toute la boutique" },
+};
 
 export default async function CataloguePage() {
   // Le layout rend déjà un 404 (hôte inconnu/archivée) ou StoreUnavailable

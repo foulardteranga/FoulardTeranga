@@ -1,12 +1,23 @@
 import { prisma } from "@/lib/db/client";
 import { getCurrentTenant } from "@/lib/tenant";
-import { fmt, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import { formatOrderAgo, formatOrderDate } from "./orderStatus";
+import { toOrderLineView } from "./orderLineView";
 import { validatePromo } from "@/lib/discounts/engine";
 import type { Prisma, PromoCode } from "@/lib/generated/prisma/client";
 import type { Order, OrderStatus } from "./types";
 
-type PrismaOrderWithLines = Prisma.OrderGetPayload<{ include: { lines: true } }>;
+/** Lignes + photo de la teinte et du produit, pour la vignette du récapitulatif. */
+const ORDER_LINES_INCLUDE = {
+  lines: {
+    include: {
+      variant: { select: { image: true } },
+      product: { select: { image: true } },
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+type PrismaOrderWithLines = Prisma.OrderGetPayload<{ include: typeof ORDER_LINES_INCLUDE }>;
 
 export interface OrderStatusEventView {
   status: OrderStatus;
@@ -31,13 +42,7 @@ function toOrder(row: PrismaOrderWithLines, promoValidity: Map<string, boolean>)
     total: money(row.total),
     status: row.status,
     vip: row.vipAtOrder,
-    lines: row.lines.map((l) => ({
-      name: l.nameAtOrder,
-      qty: l.qty,
-      price: fmt(l.unitPrice),
-      total: fmt(l.lineTotal),
-      productId: l.productId,
-    })),
+    lines: row.lines.map(toOrderLineView),
     subtotal: money(row.lines.reduce((s, l) => s + l.lineTotal, 0)),
     promoCode: row.promoCode,
     promoDiscount: row.promoDiscount,
@@ -54,6 +59,18 @@ function toOrder(row: PrismaOrderWithLines, promoValidity: Map<string, boolean>)
       amountReceived?: number | null;
       changeGiven?: number | null;
     }> | null) ?? null,
+    isCustom: row.isCustom,
+    customColorName: row.customColorName,
+    customColorHex: row.customColorHex,
+    customFabricNote: row.customFabricNote,
+    customModel: row.customModel,
+    customModelImageUrl: row.customModelImageUrl,
+    customDueDate: row.customDueDate
+      ? row.customDueDate.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" })
+      : null,
+    customDeposit: row.customDeposit != null ? money(row.customDeposit) : null,
+    customBalanceDue:
+      row.customDeposit != null ? money(Math.max(0, row.total - row.customDeposit)) : null,
   };
 }
 
@@ -88,7 +105,7 @@ export async function getOrders(): Promise<Order[]> {
   const tenant = await getCurrentTenant();
   const rows = await prisma.order.findMany({
     where: { tenantId: tenant.id },
-    include: { lines: true },
+    include: ORDER_LINES_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
   const promoValidity = await buildPromoValidityMap(tenant.id, rows);
@@ -101,7 +118,7 @@ export async function getOrderByTrackingToken(token: string): Promise<Order | nu
   const tenant = await getCurrentTenant();
   const row = await prisma.order.findFirst({
     where: { id: token, tenantId: tenant.id },
-    include: { lines: true },
+    include: ORDER_LINES_INCLUDE,
   });
   if (!row) return null;
   const promoValidity = await buildPromoValidityMap(tenant.id, [row]);

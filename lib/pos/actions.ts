@@ -6,14 +6,20 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { getCurrentTenant } from "@/lib/tenant";
 import { requireZone, getSession } from "@/lib/auth";
 import { requireWritableSession } from "@/lib/impersonation/guards";
-import { posSaleSchema, type PosSaleInput } from "@/lib/validators/pos";
+import { posSaleSchema, createWalkInCustomerSchema, type PosSaleInput } from "@/lib/validators/pos";
 import { buildOrderLines } from "@/lib/orders/buildOrderLines";
 import { aggregateQtyByProduct, aggregateQtyByVariant } from "@/lib/orders/stockCheck";
 import { applyLoyaltyOrder } from "@/lib/customers/applyLoyaltyOrder";
+import { normalizePhone } from "@/lib/customers/normalizePhone";
+import { toCustomer } from "@/lib/data/customers.server";
+import { initials } from "@/lib/format";
 import { validatePromo, applyDiscounts } from "@/lib/discounts/engine";
 import { findPromoByCode } from "@/lib/data/promos.server";
+import { OrderRefExhaustedError, withOrderRefRetry } from "@/lib/orders/orderRefRetry";
+import { logOrderError, warnOrderRefRetry } from "@/lib/orders/logOrderError";
 
 import { type PosPaymentMethod } from "@/lib/payments/labels";
+import type { Customer } from "@/lib/data/types";
 
 export interface PosTicketData {
   shopName: string;
@@ -53,7 +59,7 @@ export async function encaisserVente(
   try {
     const tenant = await getCurrentTenant();
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withOrderRefRetry(() => prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { tenantId: tenant.id, id: { in: parsed.data.lines.map((l) => l.productId) } },
         include: { variants: true },
@@ -61,10 +67,13 @@ export async function encaisserVente(
       const built = buildOrderLines(parsed.data.lines, products);
       if (!built.ok) throw new Error(built.error);
 
-      // Vérifier le stock par variante (couleur)
+      // Vérifier le stock par variante (couleur) — variantes déjà chargées avec
+      // les produits : pas de requête par ligne (sinon un gros panier dépasse
+      // le timeout de la transaction).
+      const variantsById = new Map(products.flatMap((p) => p.variants).map((v) => [v.id, v]));
       const variantDemand = aggregateQtyByVariant(built.lines);
       for (const [variantId, { qty, nameAtOrder, variantName }] of variantDemand) {
-        const variant = await tx.productVariant.findUnique({ where: { id: variantId } });
+        const variant = variantsById.get(variantId);
         if (!variant || variant.stock < qty) {
           throw new Error(`Stock insuffisant pour ${nameAtOrder}${variantName ? ` (${variantName})` : ""}.`);
         }
@@ -90,16 +99,16 @@ export async function encaisserVente(
       // Décrémenter les produits et tracer les mouvements
       for (const [productId, { qty }] of demand) {
         await tx.product.update({ where: { id: productId }, data: { stock: { decrement: qty } } });
-        await tx.stockMovement.create({
-          data: {
-            tenantId: tenant.id,
-            productId,
-            authorId: session.userId,
-            delta: -qty,
-            reason: "vente_pos",
-          },
-        });
       }
+      await tx.stockMovement.createMany({
+        data: [...demand].map(([productId, { qty }]) => ({
+          tenantId: tenant.id,
+          productId,
+          authorId: session.userId,
+          delta: -qty,
+          reason: "vente_pos",
+        })),
+      });
 
       // Cliente rattachée (facultative) — lue d'abord : ses points/statut VIP
       // conditionnent les remises.
@@ -232,7 +241,7 @@ export async function encaisserVente(
         effectiveChange,
         splitPaymentsData,
       };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 }), { onRetry: (attempt) => warnOrderRefRetry("encaisserVente", tenant.id, attempt) });
 
     revalidatePath("/admin/commandes");
     revalidatePath("/admin/tableau-de-bord");
@@ -278,6 +287,58 @@ export async function encaisserVente(
       message.startsWith("Code promo : ") ||
       message.startsWith("Le total des paiements fractionnés") ||
       message.startsWith("Le paiement mixte");
+    if (err instanceof OrderRefExhaustedError) {
+      logOrderError("encaisserVente", err, { attempts: err.attempts });
+      return { ok: false, error: err.message };
+    }
+    if (!known) logOrderError("encaisserVente", err);
     return { ok: false, error: known ? message : "Une erreur est survenue, réessayez." };
+  }
+}
+
+/**
+ * Crée une fiche cliente au comptoir, depuis la recherche du POS (ClientBlock) :
+ * quand un numéro tapé ne correspond à aucune cliente existante, un seul champ
+ * (le nom) suffit à l'enregistrer dans le CRM. Retrouve-ou-crée par téléphone
+ * normalisé — même convention que les commandes web (`applyLoyaltyOrder`) — pour
+ * ne jamais dupliquer une fiche si le numéro existait déjà sous une autre forme.
+ */
+export async function createWalkInCustomer(
+  input: { phone: string; name: string }
+): Promise<{ ok: true; customer: Customer } | { ok: false; error: string }> {
+  const { allowed } = await requireZone("dashboard");
+  if (!allowed) return { ok: false, error: "Une erreur est survenue, réessayez." };
+  const writable = await requireWritableSession();
+  if (!writable.ok) return { ok: false, error: writable.error };
+
+  const parsed = createWalkInCustomerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Informations invalides." };
+
+  try {
+    const tenant = await getCurrentTenant();
+    const normalizedPhone = normalizePhone(parsed.data.phone);
+    const candidates = await prisma.customer.findMany({ where: { tenantId: tenant.id } });
+    const existing = candidates.find((c) => normalizePhone(c.phone) === normalizedPhone);
+
+    const row = existing
+      ? await prisma.customer.update({
+          where: { id: existing.id },
+          data: { name: parsed.data.name, initials: initials(parsed.data.name) },
+        })
+      : await prisma.customer.create({
+          data: {
+            tenantId: tenant.id,
+            name: parsed.data.name,
+            initials: initials(parsed.data.name),
+            phone: parsed.data.phone,
+            place: "Vente en boutique",
+            segment: "Nouvelle",
+          },
+        });
+
+    revalidatePath("/admin/clientes");
+    return { ok: true, customer: toCustomer(row) };
+  } catch {
+    return { ok: false, error: "Une erreur est survenue, réessayez." };
   }
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { signInCustomer, signUpCustomer, type CustomerSignInState, type CustomerSignUpState } from "@/lib/customers/actions";
 import { NumericField } from "@/components/ui/NumericField";
 
@@ -67,7 +68,7 @@ function SignupForm() {
 
   if (state && state.ok && state.needsEmailConfirmation) {
     return (
-      <div style={{ background: colors.bgInfo, borderRadius: 12, padding: "14px 16px", fontSize: 13.5, color: colors.primary, lineHeight: 1.5 }}>
+      <div style={{ background: storeColors.primarySoft, borderRadius: 12, padding: "14px 16px", fontSize: 13.5, color: storeColors.primaryText, lineHeight: 1.5 }}>
         Compte créé — vérifiez votre email pour confirmer votre adresse, puis connectez-vous.
       </div>
     );
@@ -112,8 +113,8 @@ function SubmitBtn({ pending, label, pendingLabel }: { pending: boolean; label: 
         height: 48,
         border: "none",
         borderRadius: 10,
-        background: colors.accent,
-        color: "#fff",
+        background: storeColors.accent,
+        color: storeColors.onAccent,
         font: `700 15px ${fonts.ui}`,
         cursor: pending ? "default" : "pointer",
         opacity: pending ? 0.7 : 1,
@@ -148,7 +149,7 @@ const linkBtn: React.CSSProperties = {
   background: "none",
   padding: 0,
   font: `600 13.5px ${fonts.ui}`,
-  color: colors.primary,
+  color: storeColors.primaryText,
   cursor: "pointer",
   textDecoration: "underline",
 };

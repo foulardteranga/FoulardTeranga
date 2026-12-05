@@ -134,6 +134,13 @@ textarea {
     transform: translateY(0);
   }
 }
+@keyframes ft-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-drawer { animation: none !important; }
+}
 @keyframes ft-fade {
   from {
     opacity: 0;
@@ -174,6 +181,111 @@ textarea {
 @media (min-width: 860px) {
   .ft-mobile-only {
     display: none !important;
+  }
+}
+
+/* Rangée de puces défilante (catégories du catalogue, mobile). */
+.ft-chip-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-inline: -16px;
+  padding: 2px 16px 4px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.ft-chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ft-chip-scroll > * {
+  scroll-snap-align: start;
+}
+
+/* Image cliquable pour l'agrandir (détail de commande). */
+.ft-zoomable {
+  transition: opacity .15s ease;
+}
+.ft-zoomable:hover {
+  opacity: .88;
+}
+.ft-zoomable:focus-visible {
+  outline: 2px solid var(--color-primary, #26326b);
+  outline-offset: 2px;
+}
+
+/* Filtres par statut (écran Commandes) : une ligne, défilante au doigt sur mobile. */
+.ft-status-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ft-status-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ft-status-tabs > button:focus-visible {
+  outline: 2px solid var(--color-primary, #26326b);
+  outline-offset: 2px;
+}
+.ft-status-tabs > button:not([aria-pressed="true"]):hover {
+  border-color: #dad3c7 !important;
+  background: #fdfcfa !important;
+}
+/* Séparateur fin avant les statuts de fin de parcours. */
+.ft-status-tabs > button:not([data-secondary]) + button[data-secondary] {
+  position: relative;
+  margin-left: 13px;
+}
+.ft-status-tabs > button:not([data-secondary]) + button[data-secondary]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: #eae4d9;
+}
+@media (max-width: 859.98px) {
+  .ft-status-tabs {
+    margin-inline: -14px;
+    padding: 2px 14px;
+    scroll-padding-inline: 14px;
+    /* Fondu à droite : indique qu'on peut faire défiler. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/* Barre d'achat fixe de la fiche produit (mobile), posée sur la barre d'onglets. */
+.ft-buybar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 67px;
+  z-index: 49;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1px solid #eae4d9;
+  box-shadow: 0 -6px 18px rgba(60, 40, 20, 0.08);
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+.ft-buybar[data-shown="false"] {
+  transform: translateY(calc(100% + 67px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-buybar {
+    transition: opacity 0.15s linear;
+  }
+  .ft-buybar[data-shown="false"] {
+    transform: none;
   }
 }
 
@@ -244,7 +356,10 @@ textarea {
   .ft-cust-cols,
   .ft-theme-cols,
   .ft-fin-split {
-    grid-template-columns: 1fr;
+    /* minmax(0, …) et non 1fr : une colonne 1fr ne descend jamais sous la largeur
+       de son contenu, donc un texte non coupé (adresse longue) l'élargissait
+       au-delà de l'écran et la troncature « … » ne s'appliquait pas. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .ft-grid-4 {
     grid-template-columns: 1fr 1fr;
@@ -309,6 +424,10 @@ textarea {
 }
 .ft-store-logo {
   font-size: 23px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ft-store-section {
   padding: 40px 20px;
@@ -407,7 +526,8 @@ textarea {
     padding: 10px 16px;
   }
   .ft-store-logo {
-    font-size: 20px;
+    /* Les noms longs (« Foulard Teranga by Steph ») rétrécissent au lieu de passer à la ligne. */
+    font-size: clamp(16px, 5.2vw, 20px);
   }
   .ft-store-section {
     padding: 20px 16px;

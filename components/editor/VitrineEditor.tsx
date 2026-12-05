@@ -28,10 +28,13 @@ export function VitrineEditor({
   initialPage,
   products,
   whatsappPhone,
+  themeVars,
 }: {
   initialPage: StorefrontPageContent;
   products: Product[];
   whatsappPhone?: string | null;
+  /** Variables CSS du thème boutique (voir lib/theme/storefrontTheme). */
+  themeVars?: Record<string, string>;
 }) {
   const [page, setPage] = useState(initialPage);
   const [selected, setSelected] = useState<string>(initialPage.blocks[0]?.id ?? "");
@@ -198,7 +201,7 @@ export function VitrineEditor({
 
       <div className="ft-editor-cols" style={{ display: "grid", gridTemplateColumns: "1fr 340px", alignItems: "start" }}>
         {/* canevas WYSIWYG (largeur vitrine) */}
-        <div style={{ minWidth: 0, overflowX: "hidden" }}>
+        <div style={{ ...themeVars, minWidth: 0, overflowX: "hidden" }}>
           {page.blocks.map((b, i) => (
             <div
               key={b.id}

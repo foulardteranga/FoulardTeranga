@@ -1,17 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { fonts, colors } from "@/lib/theme/tokens";
+import { storeColors } from "@/lib/theme/storefrontTheme";
 import { Icon, ICONS } from "@/components/ui/Icon";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { stripe } from "@/lib/theme/storefront";
 import { useStorefront } from "@/lib/store/useStorefront";
 import { money, fmt } from "@/lib/format";
 import { Breadcrumb } from "@/components/storefront/Breadcrumb";
+import { CATEGORY_LABELS } from "@/lib/data/catalog";
 import { AvailabilityChip } from "@/components/storefront/AvailabilityChip";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { RecentlyViewed } from "@/components/storefront/RecentlyViewed";
 import type { Product, ProductVariantData } from "@/lib/data/types";
 
 const COLOR_NAMES: Record<string, string> = {
@@ -22,7 +25,7 @@ const COLOR_NAMES: Record<string, string> = {
   "#1E1B18": "Noir",
 };
 
-export function ProductView({ product, related }: { product: Product; related: Product[] }) {
+export function ProductView({ product, related, catalog }: { product: Product; related: Product[]; catalog: Product[] }) {
   const router = useRouter();
   const activeVariants = product.variants ? product.variants.filter((v) => v.active) : [];
   const hasVariants = activeVariants.length > 0;
@@ -40,7 +43,6 @@ export function ProductView({ product, related }: { product: Product; related: P
   const [colorIdx, setColorIdx] = useState(0);
   const [lenIdx, setLenIdx] = useState(0);
   const [qty, setQty] = useState(1);
-  const [fav, setFav] = useState(false);
   const [showAllTeintes, setShowAllTeintes] = useState(false);
 
   // Variante actuellement sélectionnée
@@ -71,6 +73,26 @@ export function ProductView({ product, related }: { product: Product; related: P
 
   const addToCart = useStorefront((s) => s.addToCart);
   const showToast = useStorefront((s) => s.showToast);
+
+  // « Vus récemment » : on note la consultation (liste locale, sans compte).
+  const trackView = useStorefront((s) => s.trackView);
+  useEffect(() => {
+    trackView(product.id);
+  }, [product.id, trackView]);
+
+  // Barre d'achat mobile : visible tant que le bloc d'actions de la fiche
+  // n'est pas à l'écran (sur mobile il est sous la galerie, hors du 1er écran).
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsVisible, setActionsVisible] = useState(true);
+  useEffect(() => {
+    const el = actionsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setActionsVisible(entry.isIntersecting), {
+      rootMargin: "0px 0px -80px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const lengthLabel = product.lengths[lenIdx] || product.variant;
   const variantLabel = currentVariant
@@ -130,7 +152,9 @@ export function ProductView({ product, related }: { product: Product; related: P
       <Breadcrumb
         items={[
           { label: "Accueil", href: "/" },
-          { label: product.cat, href: `/catalogue?cat=${encodeURIComponent(product.cat)}` },
+          ...(product.cat
+            ? [{ label: CATEGORY_LABELS[product.cat], href: `/catalogue?cat=${encodeURIComponent(product.cat)}` }]
+            : []),
           { label: product.name },
         ]}
       />
@@ -165,33 +189,6 @@ export function ProductView({ product, related }: { product: Product; related: P
                 photo produit 4:5
               </span>
             )}
-            <button
-              onClick={() => setFav((v) => !v)}
-              aria-label="Ajouter aux favoris"
-              style={{
-                position: "absolute",
-                top: 14,
-                right: 14,
-                width: 42,
-                height: 42,
-                border: "none",
-                borderRadius: 999,
-                background: "rgba(255,255,255,.92)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
-              }}
-            >
-              <Icon
-                path={ICONS.heart}
-                size={20}
-                fill={fav ? colors.accent : "none"}
-                stroke={colors.ink}
-                strokeWidth={1.75}
-              />
-            </button>
           </div>
 
           {basePhotos.length > 1 ? (
@@ -210,7 +207,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                       overflow: "hidden",
                       padding: 0,
                       cursor: "pointer",
-                      border: isActive ? `2px solid ${colors.primary}` : "1px solid rgba(30,27,24,.1)",
+                      border: isActive ? `2px solid ${storeColors.primary}` : "1px solid rgba(30,27,24,.1)",
                       background: "none",
                     }}
                   >
@@ -228,7 +225,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                     aspectRatio: "1",
                     borderRadius: 10,
                     background: stripe(hex),
-                    border: hex === currentColorHex ? `2px solid ${colors.primary}` : "1px solid rgba(30,27,24,.1)",
+                    border: hex === currentColorHex ? `2px solid ${storeColors.primary}` : "1px solid rgba(30,27,24,.1)",
                   }}
                 />
               ))}
@@ -245,7 +242,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                 font: `700 11px ${fonts.ui}`,
                 padding: "4px 9px",
                 borderRadius: 6,
-                background: product.badge.includes("★") ? "#1E1B18" : colors.accent,
+                background: product.badge.includes("★") ? "#1E1B18" : storeColors.accent,
                 color: "#fff",
                 marginBottom: 12,
               }}
@@ -267,7 +264,7 @@ export function ProductView({ product, related }: { product: Product; related: P
           </h1>
           <div style={{ fontSize: 14, color: colors.muted, marginBottom: 16 }}>{product.variant}</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 16 }}>
-            <span style={{ fontSize: 28, fontWeight: 700, color: colors.primary }}>{money(product.price)}</span>
+            <span style={{ fontSize: 28, fontWeight: 700, color: storeColors.primaryText }}>{money(product.price)}</span>
             {product.oldPrice && (
               <span style={{ fontSize: 15, color: "#9a8f7d", textDecoration: "line-through" }}>
                 {fmt(product.oldPrice)}
@@ -452,9 +449,9 @@ export function ProductView({ product, related }: { product: Product; related: P
                     borderRadius: 8,
                     font: `600 13.5px ${fonts.ui}`,
                     cursor: "pointer",
-                    border: `1.5px solid ${active ? colors.primary : colors.borderField}`,
-                    background: active ? colors.primary : "#fff",
-                    color: active ? "#fff" : colors.ink,
+                    border: `1.5px solid ${active ? storeColors.primary : colors.borderField}`,
+                    background: active ? storeColors.primary : "#fff",
+                    color: active ? storeColors.onPrimary : colors.ink,
                   }}
                 >
                   {len}
@@ -464,7 +461,7 @@ export function ProductView({ product, related }: { product: Product; related: P
           </div>
 
           {/* Boutons d'action */}
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div ref={actionsRef} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <QtyStepper qty={qty} onChange={setQty} max={stock} size="lg" />
             <button
               onClick={doAdd}
@@ -476,8 +473,8 @@ export function ProductView({ product, related }: { product: Product; related: P
                 padding: "0 24px",
                 border: "none",
                 borderRadius: 10,
-                background: soldOut ? "#C7C1B6" : colors.primary,
-                color: "#fff",
+                background: soldOut ? "#C7C1B6" : storeColors.primary,
+                color: storeColors.onPrimary,
                 font: `700 15px ${fonts.ui}`,
                 cursor: soldOut ? "not-allowed" : "pointer",
                 boxShadow: soldOut ? "none" : "0 4px 14px rgba(0,0,0,0.08)",
@@ -494,10 +491,10 @@ export function ProductView({ product, related }: { product: Product; related: P
               width: "100%",
               height: 50,
               marginTop: 12,
-              border: `1.5px solid ${soldOut ? "#D6D0C5" : colors.primary}`,
+              border: `1.5px solid ${soldOut ? "#D6D0C5" : storeColors.primary}`,
               borderRadius: 10,
               background: soldOut ? "#F5F3EF" : "#fff",
-              color: soldOut ? "#A39A8F" : colors.primary,
+              color: soldOut ? "#A39A8F" : storeColors.primaryText,
               font: `600 15px ${fonts.ui}`,
               cursor: soldOut ? "not-allowed" : "pointer",
               transition: "all .15s ease",
@@ -557,6 +554,49 @@ export function ProductView({ product, related }: { product: Product; related: P
           </div>
         </section>
       )}
+
+      <RecentlyViewed products={catalog} excludeId={product.id} variant="section" />
+
+      {/* Barre d'achat fixe (mobile) — au-dessus de la barre d'onglets */}
+      <div className="ft-mobile-only" aria-hidden style={{ height: 72 }} />
+      <div
+        className="ft-mobile-only ft-buybar"
+        data-shown={actionsVisible ? "false" : "true"}
+        inert={actionsVisible}
+        role="region"
+        aria-label="Achat rapide"
+      >
+        <span
+          aria-hidden
+          style={{ width: 28, height: 28, borderRadius: 999, background: currentColorHex, flexShrink: 0, boxShadow: "inset 0 0 0 1px rgba(30,27,24,.12)" }}
+        />
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+          <div style={{ font: `700 16px ${fonts.ui}`, color: colors.ink, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+            {money(product.price)}
+          </div>
+          <div style={{ font: `500 12.5px ${fonts.ui}`, color: colors.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {soldOut ? "Indisponible dans cette teinte" : currentColorName}
+          </div>
+        </div>
+        <button
+          onClick={doAdd}
+          disabled={soldOut}
+          className="ft-primary-btn"
+          style={{
+            height: 46,
+            padding: "0 20px",
+            border: "none",
+            borderRadius: 10,
+            background: soldOut ? "#C7C1B6" : storeColors.primary,
+            color: storeColors.onPrimary,
+            font: `700 15px ${fonts.ui}`,
+            cursor: soldOut ? "not-allowed" : "pointer",
+            flexShrink: 0,
+          }}
+        >
+          {soldOut ? "Indisponible" : "Ajouter au panier"}
+        </button>
+      </div>
     </div>
   );
 }
