@@ -67,10 +67,13 @@ export async function encaisserVente(
       const built = buildOrderLines(parsed.data.lines, products);
       if (!built.ok) throw new Error(built.error);
 
-      // Vérifier le stock par variante (couleur)
+      // Vérifier le stock par variante (couleur) — variantes déjà chargées avec
+      // les produits : pas de requête par ligne (sinon un gros panier dépasse
+      // le timeout de la transaction).
+      const variantsById = new Map(products.flatMap((p) => p.variants).map((v) => [v.id, v]));
       const variantDemand = aggregateQtyByVariant(built.lines);
       for (const [variantId, { qty, nameAtOrder, variantName }] of variantDemand) {
-        const variant = await tx.productVariant.findUnique({ where: { id: variantId } });
+        const variant = variantsById.get(variantId);
         if (!variant || variant.stock < qty) {
           throw new Error(`Stock insuffisant pour ${nameAtOrder}${variantName ? ` (${variantName})` : ""}.`);
         }
@@ -96,16 +99,16 @@ export async function encaisserVente(
       // Décrémenter les produits et tracer les mouvements
       for (const [productId, { qty }] of demand) {
         await tx.product.update({ where: { id: productId }, data: { stock: { decrement: qty } } });
-        await tx.stockMovement.create({
-          data: {
-            tenantId: tenant.id,
-            productId,
-            authorId: session.userId,
-            delta: -qty,
-            reason: "vente_pos",
-          },
-        });
       }
+      await tx.stockMovement.createMany({
+        data: [...demand].map(([productId, { qty }]) => ({
+          tenantId: tenant.id,
+          productId,
+          authorId: session.userId,
+          delta: -qty,
+          reason: "vente_pos",
+        })),
+      });
 
       // Cliente rattachée (facultative) — lue d'abord : ses points/statut VIP
       // conditionnent les remises.
@@ -238,7 +241,7 @@ export async function encaisserVente(
         effectiveChange,
         splitPaymentsData,
       };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 10000 }), { onRetry: (attempt) => warnOrderRefRetry("encaisserVente", tenant.id, attempt) });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 }), { onRetry: (attempt) => warnOrderRefRetry("encaisserVente", tenant.id, attempt) });
 
     revalidatePath("/admin/commandes");
     revalidatePath("/admin/tableau-de-bord");

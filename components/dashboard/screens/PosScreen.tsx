@@ -720,24 +720,32 @@ function PayButton({
     }>;
   }) {
     setSaving(true);
-    const result = await encaisserVente({
-      lines: cart.map((l) => ({
-        productId: l.productId || l.id,
-        variantId: l.variantId ?? null,
-        variantName: l.variantName ?? null,
-        colorHex: l.colorHex ?? null,
-        qty: l.qty,
-        discounted: l.discount > 0,
-      })),
-      paymentMethod: checkoutData.paymentMethod,
-      amountReceived: checkoutData.amountReceived,
-      changeGiven: checkoutData.changeGiven,
-      splitPayments: checkoutData.splitPayments,
-      customerId: client?.id ?? null,
-      promoCode: promoCode.trim() || undefined,
-      pointsRequested: Number(pointsReq) || 0,
-    });
-    setSaving(false);
+    let result: Awaited<ReturnType<typeof encaisserVente>>;
+    try {
+      result = await encaisserVente({
+        lines: cart.map((l) => ({
+          productId: l.productId || l.id,
+          variantId: l.variantId ?? null,
+          variantName: l.variantName ?? null,
+          colorHex: l.colorHex ?? null,
+          qty: l.qty,
+          discounted: l.discount > 0,
+        })),
+        paymentMethod: checkoutData.paymentMethod,
+        amountReceived: checkoutData.amountReceived,
+        changeGiven: checkoutData.changeGiven,
+        splitPayments: checkoutData.splitPayments,
+        customerId: client?.id ?? null,
+        promoCode: promoCode.trim() || undefined,
+        pointsRequested: Number(pointsReq) || 0,
+      });
+    } catch {
+      // Réseau coupé, timeout serveur… : ne jamais laisser le bouton figé.
+      showToast("Encaissement impossible, vérifiez la connexion et réessayez.", "error");
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!result.ok) {
       showToast(result.error, "error");
       return;
